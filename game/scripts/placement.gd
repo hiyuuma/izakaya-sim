@@ -4,6 +4,9 @@ const Layout = preload("res://data/layout.gd")
 const Navigation = preload("res://scripts/navigation.gd")
 
 static func can_place(tables: Array, decor: Vector2i, index: int, target: Vector2i) -> bool:
+	var bounds := Rect2i(Vector2i.ZERO, Layout.SIZE)
+	if not bounds.has_point(target):
+		return false
 	var next := tables.duplicate()
 	if index == -1:
 		decor = target
@@ -18,7 +21,6 @@ static func can_place(tables: Array, decor: Vector2i, index: int, target: Vector
 		for seat in group.seats:
 			reserved.append(seat.access)
 	var occupied := {}
-	var bounds := Rect2i(Vector2i.ZERO, Layout.SIZE)
 	var objects := Layout.furniture(next, decor)
 	for item in objects:
 		if not bounds.has_point(item.cell) or item.cell in reserved or occupied.has(item.cell):

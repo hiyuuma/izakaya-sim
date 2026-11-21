@@ -9,7 +9,7 @@
 | 0 | 需要偵察（X検索） | Grok Build（X Premium Plus） | reports/RESEARCH_GROK.md | 完了・検収済み 2026-11-21 |
 | 1 | DESIGN v0.1 | Muse（Muse Wonder） | docs/DESIGN.md | 完了・検収済み 2026-11-21 |
 | 2 | エンジン試作：アイソメグリッド、A*＋混雑緩和、客／店員AI、時間進行、自動テスト | Codex（ベンダーバイナリ） | game/project.godot、reports/PHASE2_REPORT.md、テスト結果 | 完了・検収 PASS 2026-11-22（司令塔がテスト再実行し全件一致を確認、コミット 1b91687） |
-| 2.5 | G1アート試作：店員1・客1・店内1画面（ドット絵） | Codex 画像生成（GPT Image 最新世代）＋ Muse 目視QA | assets/trial/ 一式 | 実行中（2026-11-22 起動） |
+| 2.5 | G1アート試作：店員1・客1・店内1画面（ドット絵） | Codex 画像生成（GPT Image 最新世代）＋ Muse 目視QA | assets/trial/ 一式 | 完了・司令塔目視QA PASS 2026-11-22（3点とも作風統一、店員は4ポーズ一貫、店内はカウンター6席・焼き台・暖簾・提灯まで描けている。量産時の注意：鉢巻き結び目の向き統一、歩行の足差を明確化、家具はタイル部品化。ユーザーの最終目視は次回報告で） |
 | 3 | バーティカルスライス：7営業日、注文〜会計、日次精算、価格・簡易配置、イベント5種、セーブ | Codex（メイン）／ UI量産は Cursor Composer 2.5 | reports/PHASE3_REPORT.md、プレイ可能ビルド | 実行中（2026-11-22 起動） |
 | 4 | 経営拡張：開発（組み合わせ発見）、採用・育成、レイアウト本格化、相性・図鑑 | Codex／Devin SWE-2 medium（チケット単位） | reports/PHASE4_REPORT.md | 未着手 |
 | 5 | イベント量産・常連本格化・季節の入口・バランス（AI対AI検証） | Codex／Gemini 4 Neon（文案）＋ yomiyasu | reports/PHASE5_REPORT.md | 未着手 |

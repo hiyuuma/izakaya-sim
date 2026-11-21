@@ -20,6 +20,8 @@ class Party:
 	var visited_seat := -1
 	var paid := false
 	var price_fairness := 0.0
+	var mood := 0.0
+	var final_parts := {}
 	var kind: int
 	var members: Array[Navigation.Walker] = []
 	var state := State.ENTRY
@@ -53,7 +55,8 @@ var returning := 0
 var reservation := 0
 var discount := 0.0
 var ambience := 0.0
-var mood := 0.0
+var reputation := 1.0
+var sales_by_hour := [0, 0, 0, 0, 0, 0, 0]
 var popularity := {}
 var random := RandomNumberGenerator.new()
 var seats := Layout.seat_groups()
@@ -90,6 +93,7 @@ func _init(seed_value: int = 721, options: Dictionary = {}) -> void:
 		seats = Layout.seat_groups(options.tables)
 		menu = options.menu
 		profiles = options.profiles
+		reputation = options.stars
 		reservation = options.booking
 		discount = options.discount
 		var decor: Vector2i = options.decor
@@ -169,7 +173,7 @@ func _arrive() -> void:
 		Kind.COUPLE: count = 2
 		Kind.GROUP: count = random.randi_range(3, 4)
 	if campaign:
-		next_arrival -= minf(1.5, (float(profiles[0].get("stars", 1.0)) - 1.0) * 0.75)
+		next_arrival -= minf(1.5, (reputation - 1.0) * 0.75)
 		if party.id == 0 and reservation > 0:
 			count = reservation
 			party.kind = Kind.GROUP if count == 4 else Kind.COUPLE
@@ -236,6 +240,7 @@ func _update_party(party: Party) -> void:
 			if _all_at_goal(party):
 				_transition(party, State.DONE)
 				departed += party.members.size()
+				party.final_parts = satisfaction_parts(party)
 				satisfaction_total += _satisfaction(party) * party.members.size()
 
 func _update_queues() -> void:
@@ -348,6 +353,7 @@ func _update_hall(worker: Worker) -> void:
 		"cash":
 			party.paid = true
 			revenue += party.tab
+			sales_by_hour[clampi(int((minute - OPEN) / 60.0), 0, 6)] += party.tab
 			paid_guests += party.members.size()
 			_request_exit(party)
 	worker.task = {}
@@ -466,12 +472,14 @@ func _serve(party: Party, order: Dictionary) -> void:
 	party.duration = float([9, 14, 12][party.kind]) * (1.0 if party.rounds == 1 else 0.56)
 
 func satisfaction_parts(party: Party) -> Dictionary:
+	if not party.final_parts.is_empty():
+		return party.final_parts
 	var quality := party.quality / party.served_items if party.served_items > 0 else 54.0
 	var price_ratio := float(party.tab) / party.budget
 	var fairness := party.price_fairness / maxi(1, party.served_items)
 	var value := clampf(96.0 - 32.0 * price_ratio - 50.0 * maxf(0.0, price_ratio - 1.0) + fairness, 0, 100)
 	return {"quality": 0.45 * quality, "price": 0.30 * value, "service": party.hospitality * 6.0,
-		"wait": -1.4 * party.waited, "ambience": 21.0 + ambience + mood - 0.35 * party.congestion}
+		"wait": -1.4 * party.waited, "ambience": 21.0 + ambience + party.mood - 0.35 * party.congestion}
 
 func _satisfaction(party: Party) -> float:
 	var parts := satisfaction_parts(party)
@@ -497,3 +505,14 @@ func funds() -> int:
 
 func headcount() -> int:
 	return arrived - departed
+
+func apply_live_choice(event_id: String, choice: int, effect: Dictionary) -> void:
+	ingredient_cost += int(effect.get("cost", 0))
+	var loudest: Party
+	for party in parties:
+		if party.state in [State.ORDER, State.FOOD, State.EAT]:
+			party.mood += float(effect.get("mood", 0.0))
+		if party.state == State.EAT and (loudest == null or party.intoxication > loudest.intoxication):
+			loudest = party
+	if event_id == "drunk" and choice == 1 and loudest != null:
+		_request_checkout(loudest)

@@ -1,0 +1,42 @@
+$ godot --headless --path game --script res://tests/run_day.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+congestion: slowed=2.625 min reroutes=1 reached=true PASS
+seed=721 PASS sales=104420 cost=31326 arrived=66 departed=66 remaining=0 paid=66 satisfaction=48.52 rounds=32 extra=3 parties=[8, 12, 9] cancelled_at_close=0 max_travel_stop=0.000min moves=672 failures=0 (0.000%) reroutes=55 slowed=579.875min
+seed=20261122 PASS sales=86780 cost=26445 arrived=55 departed=55 remaining=0 paid=54 satisfaction=47.60 rounds=31 extra=3 parties=[14, 7, 8] cancelled_at_close=1 max_travel_stop=0.000min moves=587 failures=0 (0.000%) reroutes=29 slowed=438.750min
+seed=1 PASS sales=84250 cost=28260 arrived=59 departed=59 remaining=0 paid=49 satisfaction=45.88 rounds=31 extra=5 parties=[11, 8, 11] cancelled_at_close=0 max_travel_stop=0.000min moves=608 failures=0 (0.000%) reroutes=43 slowed=486.750min
+seed=2 PASS sales=88410 cost=26523 arrived=58 departed=58 remaining=0 paid=54 satisfaction=48.12 rounds=32 extra=4 parties=[13, 9, 7] cancelled_at_close=0 max_travel_stop=0.000min moves=604 failures=0 (0.000%) reroutes=25 slowed=476.500min
+seed=42 PASS sales=84810 cost=30360 arrived=63 departed=63 remaining=0 paid=52 satisfaction=43.68 rounds=31 extra=5 parties=[11, 12, 6] cancelled_at_close=0 max_travel_stop=0.125min moves=644 failures=0 (0.000%) reroutes=41 slowed=516.500min
+seed=99 PASS sales=93660 cost=29631 arrived=65 departed=65 remaining=0 paid=58 satisfaction=45.02 rounds=33 extra=6 parties=[12, 11, 7] cancelled_at_close=0 max_travel_stop=0.000min moves=653 failures=0 (0.000%) reroutes=56 slowed=515.500min
+seed=31337 PASS sales=71280 cost=28263 arrived=62 departed=62 remaining=0 paid=43 satisfaction=41.94 rounds=30 extra=6 parties=[13, 10, 6] cancelled_at_close=1 max_travel_stop=0.000min moves=610 failures=0 (0.000%) reroutes=56 slowed=512.500min
+seed=727 PASS sales=85320 cost=25596 arrived=55 departed=55 remaining=0 paid=51 satisfaction=48.02 rounds=35 extra=7 parties=[12, 5, 12] cancelled_at_close=0 max_travel_stop=0.125min moves=591 failures=0 (0.000%) reroutes=30 slowed=445.625min
+Phase 2: PASS
+[exit 0]
+
+$ godot --headless --path game --script res://tests/run_campaign.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+day=1 sales=96010 ingredients=29799 wages=33250 fixed=3500 net=29461 funds=524461 arrived=59 departed=59 paid=57 satisfaction=51.08 moves=648 failures=0 (0.000%) max_stop=0.000min stars=1.1930 menu=11 new_regulars=[]
+day=2 sales=117620 ingredients=35486 wages=33250 fixed=3500 net=45384 funds=557595 arrived=77 departed=77 paid=70 satisfaction=46.71 moves=762 failures=0 (0.000%) max_stop=0.000min stars=1.4235 menu=13 new_regulars=[]
+day=3 sales=88590 ingredients=26577 wages=33250 fixed=3500 net=25263 funds=567608 arrived=53 departed=53 paid=49 satisfaction=48.94 moves=601 failures=0 (0.000%) max_stop=0.125min stars=1.6908 menu=15 new_regulars=["佐藤 直樹", "田中 美咲", "山本 遥"]
+day=4 sales=109470 ingredients=27049 wages=33250 fixed=3500 net=45671 funds=593829 arrived=62 departed=62 paid=58 satisfaction=46.58 moves=700 failures=0 (0.000%) max_stop=0.000min stars=1.8297 menu=17 new_regulars=[]
+day=5 sales=104060 ingredients=32142 wages=33250 fixed=3500 net=35168 funds=607747 arrived=57 departed=57 paid=54 satisfaction=47.90 moves=640 failures=0 (0.000%) max_stop=0.000min stars=2.0245 menu=19 new_regulars=[]
+day=6 sales=107880 ingredients=33321 wages=33250 fixed=3500 net=37809 funds=633806 arrived=63 departed=63 paid=56 satisfaction=49.40 moves=710 failures=0 (0.000%) max_stop=0.125min stars=2.1973 menu=20 new_regulars=["伊藤 健太"]
+day=7 sales=84840 ingredients=34509 wages=33250 fixed=3500 net=13581 funds=647387 arrived=65 departed=65 paid=44 satisfaction=42.55 moves=702 failures=0 (0.000%) max_stop=0.000min stars=2.2879 menu=20 new_regulars=[]
+week: purchased=10 scheduled_events=["booking", "drunk", "blog", "sale", "birthday"] regulars=4
+forced event booking: 3 choices
+forced event drunk: 3 choices
+forced event blog: 3 choices
+forced event sale: 3 choices
+forced event birthday: 3 choices
+placement: tatami=true table_moved=true path_failures=0
+price comparison: orders=10→4 price_satisfaction=24.40→22.15
+Phase 3: PASS (116/116 checks)
+[exit 0]
+
+$ godot --headless --path game --script res://tests/run_ui.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Phase 3 UI: PASS (51/51 checks)
+[exit 0]
+
