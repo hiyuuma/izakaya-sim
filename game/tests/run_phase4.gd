@@ -78,6 +78,8 @@ func _pairings() -> void:
 	_check(game.sim.discovered_pairings.get("つくね") == "ハイボール", "new pairing is discovered")
 
 func _play_day(game: Campaign) -> bool:
+	if not game.pending.is_empty():
+		game.choose(0)
 	game.open_shop()
 	for tick in 3800:
 		if game.state.stage != "service":
@@ -184,9 +186,9 @@ func _month(expand: bool) -> Dictionary:
 	var moves := 0
 	var path_failures := 0
 	for day in range(1, Campaign.DAYS + 1):
-		if game.pending == "sale":
+		if not game.pending.is_empty():
+			ledger -= int(Campaign.Events.EVENTS[game.pending].choices[0].get("fee", 0))
 			game.choose(0)
-			ledger -= 1200
 		if expand:
 			for index in range(10, 20):
 				if game.purchase(index):

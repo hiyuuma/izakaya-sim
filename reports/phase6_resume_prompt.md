@@ -1,0 +1,1 @@
+Phase 6 の継続作業です。前セッションが切れましたが、成果物はファイルに残っています。まず docs/briefs/PHASE6_BRIEF.md と reports/PHASE6_PROGRESS.md を確認し、済んだ工程はやり直さず、残りの工程だけを続けてください。節目ごとに reports/PHASE6_PROGRESS.md へ進捗を追記してください。全て完了したら reports/FINAL_REPORT.md を納品し、最後に reports/phase6_done.flag を作成してください。git commit は失敗してよい（司令塔がコミットします）。

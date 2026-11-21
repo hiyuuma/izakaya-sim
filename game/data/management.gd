@@ -38,6 +38,23 @@ const UPGRADES := {
 	"drinks": ["ドリンク場", 18000, 2.0, 70000],
 	"prep": ["調理台", 24000, 2.5, 180000],
 }
+const TRAITS := {
+	"friendly": "愛想がいい（接客の満足度＋3点）",
+	"organized": "段取り上手（作業時間−15％）",
+	"calm": "酔客に強い（水を出すと周囲の満足度＋2点、評判＋0.03）",
+	"durable": "疲れにくい（終盤の体力低下による速度減少を半減）",
+}
+const PROMOTIONS := {
+	"flyer": {"label": "チラシ配り", "fee": 3000, "days": 2, "traffic": 0.14, "kind": 1, "audience": "グループ会社員"},
+	"sns": {"label": "SNS投稿", "fee": 1800, "days": 3, "traffic": 0.18, "kind": 4, "audience": "観光客"},
+	"coupon": {"label": "クーポン", "fee": 4200, "days": 2, "traffic": 0.24, "kind": 3, "audience": "学生"},
+}
+const PROMOTION_LIMIT := 2
+
+static func trait_for(person: Dictionary) -> String:
+	var index := absi(int(person.id) + 1) if int(person.id) < 0 else int(person.id) % 4
+	return ["friendly", "calm", "organized", "durable"][index % 4]
+
 const STARTERS := [
 	{"id":-1, "name":"小林", "role":"hall", "station":"", "skill":0.8, "speed":5.0, "stamina":0.8, "wage":1150, "xp":0},
 	{"id":-2, "name":"近藤", "role":"hall", "station":"", "skill":0.65, "speed":5.0, "stamina":0.7, "wage":1100, "xp":0},
@@ -71,6 +88,8 @@ static func jobs(day: int, stars: float, sales: int) -> Array:
 			"skill": 0.58 + (id % 3) * 0.07 + tier * 0.035,
 			"speed": 4.7 + (id % 4) * 0.17, "stamina": 0.6 + (id % 3) * 0.12,
 			"wage": 980 + index * 65 + tier * 60, "fee": 3500 + index * 500 + tier * 400, "xp": 0})
+	for candidate in candidates:
+		candidate["trait"] = trait_for(candidate)
 	return candidates
 
 static func extend_profiles(profiles: Array) -> void:

@@ -11,8 +11,8 @@
 | 2 | エンジン試作：アイソメグリッド、A*＋混雑緩和、客／店員AI、時間進行、自動テスト | Codex（ベンダーバイナリ） | game/project.godot、reports/PHASE2_REPORT.md、テスト結果 | 完了・検収 PASS 2026-11-22（司令塔がテスト再実行し全件一致を確認、コミット 1b91687） |
 | 2.5 | G1アート試作：店員1・客1・店内1画面（ドット絵） | Codex 画像生成（GPT Image 最新世代）＋ Muse 目視QA | assets/trial/ 一式 | 完了・司令塔目視QA PASS 2026-11-22（3点とも作風統一、店員は4ポーズ一貫、店内はカウンター6席・焼き台・暖簾・提灯まで描けている。量産時の注意：鉢巻き結び目の向き統一、歩行の足差を明確化、家具はタイル部品化。ユーザーの最終目視は次回報告で） |
 | 3 | バーティカルスライス：7営業日、注文〜会計、日次精算、価格・簡易配置、イベント5種、セーブ | Codex（メイン）／ UI量産は Cursor Composer 2.5 | reports/PHASE3_REPORT.md、プレイ可能ビルド | 完了・検収 PASS 2026-11-22（司令塔が再実行：Phase 3 116/116、UI 51/51。7日で星2.29、常連4人、資金 50万→64.7万円。未検証：GUI描画の目視＝Xvfb がこの環境で bind できず撮影不可、撮影スクリプト tools/capture_phase3.sh は用意済み。Phase 6 の書き出し確認で補う） |
-| 4 | 経営拡張：開発（組み合わせ発見）、採用・育成、レイアウト本格化、相性・図鑑 | Codex／Devin SWE-2 medium（チケット単位） | reports/PHASE4_REPORT.md | 実行中（2026-11-22 起動、キャンペーン30日化を含む） |
-| 5 | イベント量産・常連本格化・季節の入口・バランス（AI対AI検証） | Codex／Gemini 4 Neon（文案）＋ yomiyasu | reports/PHASE5_REPORT.md | 未着手 |
+| 4 | 経営拡張：開発（組み合わせ発見）、採用・育成、レイアウト本格化、相性・図鑑 | Codex／Devin SWE-2 medium（チケット単位） | reports/PHASE4_REPORT.md | 完了・検収 PASS 2026-11-22（司令塔が再実行：Phase 4 431/431、UI 64/64、数値一致。30日標準方針で星4.71・売上357万円、投資なしでも星4.34。初月は投資方針の方が月間収支が小さい＝先行投資として妥当と判断） |
+| 5 | イベント量産・常連本格化・季節の入口・バランス（AI対AI検証） | Codex／Gemini 4 Neon（文案）＋ yomiyasu | reports/PHASE5_REPORT.md | 実行中（2026-11-22 起動） |
 | 6 | アート量産・BGM/SE、最終バランス、Windows＋Web書き出し、最終検収 | Codex 画像生成／Suno Pro（ユーザーアカウント、要操作確認） | 配布ビルド、reports/FINAL_REPORT.md | 未着手 |
 
 ## 検収済み
@@ -23,4 +23,4 @@
 - 2026-11-22 01:38頃：Phase 2 の Codex セッションが VM ランタイム再起動で切断。成果物は残存（エンジン実装＋日次シミュレーションテスト、8シード PASS）。未完は混雑ケース1件の FAIL 対応と PHASE2_REPORT.md。司令塔がチェックポイントをコミットし、継続発注で再開した。
 
 ## チェックバック
-- Phase 3／2.5：検収完了のため `izakaya-phase3-check-1` は取消し。次回チェックは cron `izakaya-phase4-check-1`（2026-11-22 02:59 JST頃、Phase 4 対象）。
+- Phase 4：検収完了のため `izakaya-phase4-check-1` は取消し。次回チェックは cron `izakaya-phase5-check-1`（2026-11-22 03:31 JST頃、Phase 5 対象）。

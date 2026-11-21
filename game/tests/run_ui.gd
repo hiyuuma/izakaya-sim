@@ -31,6 +31,12 @@ func _smoke() -> void:
 	game.set_process(false)
 	await process_frame
 	_press("新しく始める")
+	_press("宣伝")
+	_press("SNS投稿  ¥1800")
+	_check(game.campaign.active_promotions(2).size() == 1 and "2日目" in game.status.text, "promotion UI schedules only the next day")
+	# Keep the first-week regression fixture comparable with the original campaign.
+	game.campaign = game.Campaign.new(game.campaign.store)
+	game._render()
 	_press("配置")
 	_press("観葉植物")
 	var click := InputEventMouseButton.new()
@@ -91,6 +97,9 @@ func _smoke() -> void:
 	_check(game.campaign.state.stage == "interim", "interim screen")
 	_press("8日目の開店準備へ")
 	_check(game.campaign.state.day == 8 and game.campaign.state.stage == "management", "continue after interim")
+	if not game.campaign.pending.is_empty():
+		var choice: String = game.campaign.Events.EVENTS[game.campaign.pending].choices[0].label
+		_press(choice)
 	_press("開発")
 	_press("試作する")
 	_check(game.campaign.state.trials.get(0, {}).get("name") == "手羽の炭火焼き", "trial from management")
@@ -105,6 +114,8 @@ func _smoke() -> void:
 	for i in 3800:
 		if game.campaign.state.stage != "service":
 			break
+		if not game.campaign.pending.is_empty():
+			game.campaign.choose(0)
 		game.campaign.step()
 	game._render()
 	_press("月次精算を見る")

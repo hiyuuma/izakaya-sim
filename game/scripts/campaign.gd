@@ -15,7 +15,7 @@ const FIXED_COST := 3500
 const REGULAR_LEVEL := 20
 const REPUTATION_BASELINE := 35.0
 const REPUTATION_RATE := 0.012
-const POST_INTERIM_REPUTATION_RATE := 0.004
+const POST_INTERIM_REPUTATION_RATE := 0.0025
 
 const LIVE := {
 	2: {"tick": 1120, "id": "drunk"},
@@ -51,6 +51,7 @@ func _init(save_store: Store = null, seed_value: int = 721) -> void:
 		"event_stars": 0.0, "messages": [], "management_cost": 0, "notice": "", "opening_profiles": []
 	}
 	_upgrade_state()
+	_upgrade_phase5()
 	for index in 10:
 		state.prices[index] = int(catalog[index].price)
 
@@ -70,6 +71,46 @@ func _upgrade_state() -> void:
 			guest.seat_kind = original_groups[guest.seat].kind
 	if not Placement.valid(state.tables, state.decor, layout_options()):
 		state.shared_prep = true
+
+func _upgrade_phase5() -> void:
+	state.merge({"event_days": {}, "opening_effects": {}, "promotions": [], "tatami_booking": false})
+	for person in state.staff:
+		if not person.has("trait"):
+			person["trait"] = Management.trait_for(person)
+
+func active_promotions(day: int) -> Array:
+	return state.promotions.filter(func(entry: Dictionary) -> bool: return entry.start <= day and day < entry.end)
+
+func can_promote(id: String) -> bool:
+	return Management.PROMOTIONS.has(id) and state.day < DAYS and _can_spend(Management.PROMOTIONS[id].fee) \
+		and active_promotions(state.day + 1).filter(func(entry: Dictionary) -> bool: return entry.has("id")).size() < Management.PROMOTION_LIMIT
+
+func promote(id: String) -> bool:
+	if not can_promote(id):
+		return false
+	var offer: Dictionary = Management.PROMOTIONS[id]
+	_spend(offer.fee)
+	_add_promotion(offer.traffic, offer.days, offer.kind, id)
+	state.notice = "%sを実施しました。%d日目から%d日間、来客が増えます。" % [offer.label, state.day + 1, offer.days]
+	save(0)
+	return true
+
+func _add_promotion(traffic: float, days: int, kind: int, id: String = "") -> void:
+	var entry := {"traffic": traffic, "start": state.day + 1, "end": state.day + 1 + days, "kind": kind}
+	if not id.is_empty():
+		entry.id = id
+	state.promotions.append(entry)
+
+func _available_absence() -> int:
+	for person in state.staff:
+		var peers: Array = state.staff.filter(func(other: Dictionary) -> bool: return person.role == other.role)
+		if peers.size() > 1:
+			return person.id
+	return 0
+
+func _tatami_available() -> bool:
+	return Layout.seat_groups(state.tables, layout_options()).any(
+		func(group: Dictionary) -> bool: return group.kind == "tatami" and group.seats.size() >= 4)
 
 func total_sales() -> int:
 	var sales := 0
@@ -134,6 +175,15 @@ func hire(id: int) -> bool:
 	return false
 
 func dismiss(id: int) -> bool:
+	if state.opening_effects.has("absent_id"):
+		var absent_index := _staff_index(state.opening_effects.absent_id)
+		var index_to_remove := _staff_index(id)
+		if absent_index >= 0 and index_to_remove >= 0 and not state.opening_effects.substitute:
+			var role: String = state.staff[absent_index].role
+			if state.staff[index_to_remove].role == role and state.staff.filter(func(person: Dictionary) -> bool: return person.role == role).size() <= 2:
+				return false
+		if id == state.opening_effects.absent_id:
+			return false
 	var index := _staff_index(id)
 	if state.stage != "management" or not pending.is_empty() or index < 0:
 		return false
@@ -217,6 +267,8 @@ func remove_furniture(kind: String, index: int) -> bool:
 	var key: String = {"counter": "counters", "table": "tables", "tatami": "tatamis", "decor": "decorations"}.get(kind, "")
 	if key.is_empty() or index not in range(state[key].size()):
 		return false
+	if kind == "tatami" and state.tatami_booking and state.tatamis.size() == 1:
+		return false
 	# Keep at least one seat group for parties.
 	if kind != "decor" and state.counters.size() + state.tables.size() + state.tatamis.size() <= 1:
 		return false
@@ -264,6 +316,9 @@ func active_menu() -> Array:
 			item.recommended = item.price
 			item.price = state.prices[index]
 			items.append(item)
+	if state.opening_effects.get("seasonal", false):
+		items.append({"name": "初鰹のたたき", "price": 950, "recommended": 950, "cost": 300,
+			"minutes": 3.0, "station": "prep", "quality": 88, "affinity": [5, 5, 5], "special": true})
 	return items
 
 func can_place(index: int, cell: Vector2i) -> bool:
@@ -322,7 +377,20 @@ func _new_sim() -> Simulation:
 		"discount": state.discount, "stars": state.opening_stars,
 	}
 	if not state.get("legacy_service", false):
-		options.merge({"layout": layout_options(), "staff": state.staff, "equipment": state.equipment,
+		var staff: Array = state.staff
+		if not state.get("legacy_phase4_service", false):
+			var effects: Dictionary = state.opening_effects
+			var absent := int(effects.get("absent_id", 0))
+			staff = state.staff.filter(func(person: Dictionary) -> bool: return person.id != absent)
+			if absent != 0 and effects.get("substitute", false):
+				var replacement: Dictionary = state.staff[_staff_index(absent)].duplicate()
+				replacement.name = "代わりの店員"
+				replacement.skill = 0.55
+				replacement["trait"] = ""
+				staff.append(replacement)
+			options.merge({"phase5": true, "promotions": active_promotions(state.day),
+				"opening_effects": effects, "tatami_booking": state.tatami_booking})
+		options.merge({"layout": layout_options(), "staff": staff, "equipment": state.equipment,
 			"day": state.day, "pairings": state.pairings})
 	else:
 		options.tables = state.tables + state.tatamis.map(func(item: Dictionary) -> Vector2i: return item.cell)
@@ -347,20 +415,46 @@ func step() -> void:
 	if sim.finished:
 		_settle()
 		return
+	if tick == 1120 and state.day > INTERIM_DAY and sim.phase5:
+		_roll_event("service")
 	var scheduled: Dictionary = LIVE.get(state.day, {})
 	if tick >= scheduled.get("tick", 999999) and scheduled.get("id", "") not in state.handled:
 		request_event(scheduled.id)
 
-func request_event(id: String) -> bool:
-	if not Events.EVENTS.has(id) or id in state.handled or pending != "":
+func _roll_event(stage: String) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(state.seed) + 7919 * int(state.day) + {"management": 13, "service": 37, "settlement": 71}[stage]
+	var candidates: Array[String] = []
+	for id in Events.EVENTS:
+		var data: Dictionary = Events.EVENTS[id]
+		if Events.stage_for(id) != stage or state.day < data.get("min_day", 8) or state.stars < data.get("min_stars", 1.0):
+			continue
+		if id in ["booking", "banquet"] and (state.day - 1) % 7 not in [3, 4, 5]:
+			continue
+		if _event_available(id) and rng.randf() < float(data.get("chance", 0.20)):
+			candidates.append(id)
+	if not candidates.is_empty():
+		request_event(candidates[rng.randi_range(0, candidates.size() - 1)])
+
+func _event_available(id: String) -> bool:
+	if id in state.handled or int(state.day) - int(state.event_days.get(id, -100)) < int(Events.EVENTS[id].get("cooldown", 4)):
 		return false
-	var stage: String = {"booking": "settlement", "sale": "management"}.get(id, "service")
-	if state.stage != stage or (id == "birthday" and _birthday_guest() < 0):
+	match id:
+		"birthday", "secret": return _birthday_guest() >= 0
+		"sick": return _available_absence() != 0
+		"banquet": return _tatami_available() and state.day < DAYS
+		"booking": return state.day < DAYS
+	return true
+
+func request_event(id: String) -> bool:
+	if not Events.EVENTS.has(id) or pending != "" or state.stage != Events.stage_for(id) or not _event_available(id):
 		return false
 	pending = id
 	return true
 
 func _birthday_guest() -> int:
+	if sim == null:
+		return -1
 	for party in sim.parties:
 		if party.regular >= 0 and party.state in [Simulation.State.ORDER, Simulation.State.FOOD, Simulation.State.EAT]:
 			if state.profiles[party.regular].loyalty >= REGULAR_LEVEL:
@@ -377,24 +471,42 @@ func choose(index: int) -> String:
 	var effect: Dictionary = choices[index]
 	if int(effect.get("fee", 0)) > 0 and state.funds < int(effect.fee):
 		return ""
+	effect = effect.duplicate()
 	pending = ""
 	state.handled.append(id)
+	state.event_days[id] = state.day
+	_spend(int(effect.get("fee", 0)))
+	if effect.has("publicity"):
+		_add_promotion(effect.publicity, 2, Simulation.Kind.TOURIST if id == "influencer" else Simulation.Kind.GROUP)
 	if state.stage == "service":
+		if id == "drunk" and index == 0 and sim.hall.any(func(worker: Simulation.Worker) -> bool: return worker.personality == "calm"):
+			effect.mood += 2.0
+			effect.stars += 0.03
+			effect.result += "酔客に慣れた店員が声をかけ、周りのお客さんも落ち着きました。"
+		var guest := _birthday_guest() if effect.has("loyalty") else -1
+		effect.guest = guest
+		if guest >= 0:
+			state.profiles[guest].loyalty = mini(100, state.profiles[guest].loyalty + int(effect.loyalty))
 		sim.apply_live_choice(id, index, effect)
-		state.replay.append({"tick": tick, "id": id, "choice": index})
+		state.replay.append({"tick": tick, "id": id, "choice": index, "effect": effect})
 		state.event_stars += float(effect.get("stars", 0.0))
-		if id == "birthday":
-			var guest := _birthday_guest()
-			if guest >= 0:
-				state.profiles[guest].loyalty = mini(100, state.profiles[guest].loyalty + int(effect.loyalty))
 		state.messages.append(effect.result)
-	elif id == "booking":
-		state.booking = int(effect.get("booking", 0))
-		_change_stars(float(effect.get("stars", 0.0)))
 	else:
-		state.discount = float(effect.get("discount", 0.0))
-		state.funds -= int(effect.get("fee", 0))
-		state.management_cost += int(effect.get("fee", 0))
+		if effect.has("booking"):
+			state.booking = int(effect.booking)
+			state.tatami_booking = effect.get("tatami_booking", false)
+		if id == "sale" or effect.has("discount"):
+			state.discount = float(effect.get("discount", 0.0))
+		var stars := float(effect.get("stars", 0.0))
+		if effect.get("inspection", false) and not state.equipment.is_empty():
+			stars += 0.06
+		_change_stars(stars)
+		for key in ["opening_mood", "opening_traffic", "slow_grill", "seasonal"]:
+			if effect.has(key):
+				state.opening_effects[key] = effect[key]
+		if effect.has("absence") or effect.has("substitute"):
+			state.opening_effects.absent_id = _available_absence()
+			state.opening_effects.substitute = effect.get("substitute", false)
 	state.notice = "記事の掲載結果は閉店後に確認できます。" if id == "blog" else effect.result
 	save(0)
 	return state.notice
@@ -426,8 +538,10 @@ func _settle() -> void:
 	var wages := 0
 	for worker in state.staff:
 		wages += int(worker.wage) * HOURS
-		worker.xp += 2
+		if worker.id != state.opening_effects.get("absent_id", 0):
+			worker.xp += 2
 	state.erase("legacy_service")
+	state.erase("legacy_phase4_service")
 	state.pairings.merge(sim.discovered_pairings, true)
 	var net := sim.revenue - sim.ingredient_cost - wages - FIXED_COST
 	state.funds += net
@@ -448,6 +562,8 @@ func _settle() -> void:
 	})
 	state.opening_profiles = []
 	state.booking = 0
+	state.tatami_booking = false
+	state.opening_effects = {}
 	state.discount = 0.0
 	state.stage = "settlement"
 	state.notice = ""
@@ -459,8 +575,11 @@ func _settle() -> void:
 		state.notice = "資金が−20万円に達したため、閉店しました。"
 	elif state.funds < 0:
 		state.notice = "資金がマイナスです。営業を続けて収支を立て直せます。"
-	if state.day == 1 and state.stage == "settlement":
-		request_event("booking")
+	if state.stage == "settlement":
+		if state.day == 1:
+			request_event("booking")
+		elif state.day > INTERIM_DAY and state.day < DAYS:
+			_roll_event("settlement")
 	save(0)
 
 func _close_month() -> void:
@@ -496,8 +615,11 @@ func leave_settlement() -> void:
 	state.notice = ""
 	sim = null
 	tick = 0
+	state.promotions = state.promotions.filter(func(entry: Dictionary) -> bool: return entry.end > state.day)
 	if state.day == 4:
 		request_event("sale")
+	elif state.day > INTERIM_DAY:
+		_roll_event("management")
 
 func save(slot: int) -> Error:
 	save_error = store.write_slot(slot, {"game": state, "tick": tick, "pending": pending})
@@ -509,7 +631,11 @@ func load_slot(slot: int) -> bool:
 		return false
 	state = snapshot.game
 	var legacy := not state.has("staff")
+	var previous_phase := not state.has("event_days")
 	_upgrade_state()
+	_upgrade_phase5()
+	if previous_phase and not legacy and state.stage == "service":
+		state.legacy_phase4_service = true
 	if legacy and state.stage == "service":
 		state.legacy_service = true
 	if legacy and state.stage == "complete" and state.day == INTERIM_DAY:
@@ -526,7 +652,7 @@ func load_slot(slot: int) -> bool:
 			while clock < decision.tick:
 				sim.step()
 				clock += 1
-			sim.apply_live_choice(decision.id, decision.choice, Events.EVENTS[decision.id].choices[decision.choice])
+			sim.apply_live_choice(decision.id, decision.choice, decision.get("effect", Events.EVENTS[decision.id].choices[decision.choice]))
 		while clock < tick:
 			sim.step()
 			clock += 1

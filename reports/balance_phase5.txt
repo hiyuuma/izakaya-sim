@@ -1,0 +1,22 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Phase 5 balance | 30 days | seeds=[721, 137, 902, 1741, 5831]
+Standard: unlocks, 8 trials, up to 2 hires, equipment, tatami, decoration, 3 promotions.
+No investment: initial assets, free event choices. Both policies use default prices.
+policy,seed,days,cash,stars,bankrupt,first_2,first_3,first_4,first_5
+standard,721,30,1506960,5.0000,false,4,8,15,22
+standard,137,30,1574279,5.0000,false,4,8,15,24
+standard,902,30,1622920,5.0000,false,4,9,16,25
+standard,1741,30,1544701,5.0000,false,4,8,15,24
+standard,5831,30,1531175,5.0000,false,4,8,16,24
+no-investment,721,30,1383734,4.8195,false,4,8,20,0
+no-investment,137,30,1373971,4.8184,false,4,10,21,0
+no-investment,902,30,1457949,4.9343,false,4,10,19,0
+no-investment,1741,30,1324724,4.7547,false,4,8,19,0
+no-investment,5831,30,1331849,4.9781,false,4,8,19,0
+standard distribution: cash=[1506960, 1531175, 1544701, 1574279, 1622920] stars=[5.0, 5.0, 5.0, 5.0, 5.0] bankrupt=0/5 first_day_by_threshold=[[4, 4, 4, 4, 4], [8, 8, 8, 8, 9], [15, 15, 15, 16, 16], [22, 24, 24, 24, 25]] (0=unreached)
+no-investment distribution: cash=[1324724, 1331849, 1373971, 1383734, 1457949] stars=[4.7547, 4.8184, 4.8195, 4.9343, 4.9781] bankrupt=0/5 first_day_by_threshold=[[4, 4, 4, 4, 4], [8, 8, 8, 10, 10], [19, 19, 19, 20, 21], [0, 0, 0, 0, 0]] (0=unreached)
+Balance: PASS | standard completed=5/5 stars>=3=5/5
+
+Godot command per seed/policy: godot --headless --path game --script res://tests/balance_phase5.gd -- SEED POLICY
+Run all seeds sequentially by omitting the arguments after --.

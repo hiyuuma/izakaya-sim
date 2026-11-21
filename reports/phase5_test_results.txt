@@ -1,0 +1,135 @@
+Phase 5 automated verification | Godot 4.7.2.stable
+
+[Phase 2]
+$ XDG_DATA_HOME=/tmp/izakaya-delivery-run_day godot --headless --path game --script res://tests/run_day.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+congestion: slowed=2.625 min reroutes=1 reached=true PASS
+seed=721 PASS sales=104420 cost=31326 arrived=66 departed=66 remaining=0 paid=66 satisfaction=48.52 rounds=32 extra=3 parties=[8, 12, 9] cancelled_at_close=0 max_travel_stop=0.000min moves=672 failures=0 (0.000%) reroutes=55 slowed=579.875min
+seed=20261122 PASS sales=86780 cost=26445 arrived=55 departed=55 remaining=0 paid=54 satisfaction=47.60 rounds=31 extra=3 parties=[14, 7, 8] cancelled_at_close=1 max_travel_stop=0.000min moves=587 failures=0 (0.000%) reroutes=29 slowed=438.750min
+seed=1 PASS sales=84250 cost=28260 arrived=59 departed=59 remaining=0 paid=49 satisfaction=45.88 rounds=31 extra=5 parties=[11, 8, 11] cancelled_at_close=0 max_travel_stop=0.000min moves=608 failures=0 (0.000%) reroutes=43 slowed=486.750min
+seed=2 PASS sales=88410 cost=26523 arrived=58 departed=58 remaining=0 paid=54 satisfaction=48.12 rounds=32 extra=4 parties=[13, 9, 7] cancelled_at_close=0 max_travel_stop=0.000min moves=604 failures=0 (0.000%) reroutes=25 slowed=476.500min
+seed=42 PASS sales=84810 cost=30360 arrived=63 departed=63 remaining=0 paid=52 satisfaction=43.68 rounds=31 extra=5 parties=[11, 12, 6] cancelled_at_close=0 max_travel_stop=0.125min moves=644 failures=0 (0.000%) reroutes=41 slowed=516.500min
+seed=99 PASS sales=93660 cost=29631 arrived=65 departed=65 remaining=0 paid=58 satisfaction=45.02 rounds=33 extra=6 parties=[12, 11, 7] cancelled_at_close=0 max_travel_stop=0.000min moves=653 failures=0 (0.000%) reroutes=56 slowed=515.500min
+seed=31337 PASS sales=71280 cost=28263 arrived=62 departed=62 remaining=0 paid=43 satisfaction=41.94 rounds=30 extra=6 parties=[13, 10, 6] cancelled_at_close=1 max_travel_stop=0.000min moves=610 failures=0 (0.000%) reroutes=56 slowed=512.500min
+seed=727 PASS sales=85320 cost=25596 arrived=55 departed=55 remaining=0 paid=51 satisfaction=48.02 rounds=35 extra=7 parties=[12, 5, 12] cancelled_at_close=0 max_travel_stop=0.125min moves=591 failures=0 (0.000%) reroutes=30 slowed=445.625min
+Phase 2: PASS
+exit=0
+
+[Phase 3]
+$ XDG_DATA_HOME=/tmp/izakaya-delivery-run_campaign godot --headless --path game --script res://tests/run_campaign.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+day=1 sales=97730 ingredients=29319 wages=33250 fixed=3500 net=31661 funds=526661 arrived=64 departed=64 paid=54 satisfaction=53.98 moves=649 failures=0 (0.000%) max_stop=0.000min stars=1.2278 menu=11 new_regulars=[]
+day=2 sales=97610 ingredients=29483 wages=33250 fixed=3500 net=31377 funds=545788 arrived=62 departed=62 paid=51 satisfaction=53.03 moves=651 failures=0 (0.000%) max_stop=0.125min stars=1.5642 menu=13 new_regulars=[]
+day=3 sales=99400 ingredients=31371 wages=33250 fixed=3500 net=31279 funds=553067 arrived=61 departed=61 paid=49 satisfaction=50.37 moves=662 failures=0 (0.000%) max_stop=0.000min stars=1.8486 menu=16 new_regulars=["岡田 莉子"]
+day=4 sales=103130 ingredients=25890 wages=33250 fixed=3500 net=40490 funds=561607 arrived=64 departed=64 paid=54 satisfaction=52.28 moves=658 failures=0 (0.000%) max_stop=0.000min stars=2.0559 menu=19 new_regulars=["田中 美咲"]
+day=5 sales=107890 ingredients=34881 wages=33250 fixed=3500 net=36259 funds=586116 arrived=75 departed=75 paid=65 satisfaction=55.83 moves=754 failures=0 (0.000%) max_stop=0.000min stars=2.3459 menu=20 new_regulars=[]
+day=6 sales=106860 ingredients=32058 wages=33250 fixed=3500 net=38052 funds=624168 arrived=61 departed=61 paid=58 satisfaction=50.57 moves=721 failures=0 (0.000%) max_stop=0.000min stars=2.5327 menu=20 new_regulars=["渡辺 誠"]
+day=7 sales=113710 ingredients=35484 wages=33250 fixed=3500 net=41476 funds=665644 arrived=72 departed=72 paid=59 satisfaction=52.37 moves=750 failures=0 (0.000%) max_stop=0.000min stars=2.7412 menu=20 new_regulars=[]
+week: purchased=10 scheduled_events=["booking", "drunk", "blog", "sale", "birthday"] regulars=3
+forced event booking: 3 choices
+forced event drunk: 3 choices
+forced event blog: 3 choices
+forced event sale: 3 choices
+forced event birthday: 3 choices
+placement: tatami=true table_moved=true path_failures=0
+price comparison: orders=9→4 price_satisfaction=23.32→22.41
+Phase 3: PASS (117/117 checks)
+exit=0
+
+[UI]
+$ XDG_DATA_HOME=/tmp/izakaya-delivery-run_ui godot --headless --path game --script res://tests/run_ui.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Phase 3 UI: PASS (68/68 checks)
+exit=0
+
+[Phase 4]
+$ XDG_DATA_HOME=/tmp/izakaya-delivery-run_phase4 godot --headless --path game --script res://tests/run_phase4.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+trials: combinations=40 discoveries=20 hints=20 menu=40
+standard day=1 sales=97730 cost=29319 wages=33250 net=31661 cash=526661 guests=64/64 moves=649 failures=0 satisfaction=53.98 stars=1.2278
+standard day=2 sales=112520 cost=33956 wages=41020 net=34044 cash=539155 guests=66/66 moves=709 failures=0 satisfaction=52.94 stars=1.5631
+standard day=3 sales=106100 cost=32241 wages=41020 net=29339 cash=544494 guests=64/64 moves=689 failures=0 satisfaction=49.19 stars=1.8333
+standard day=4 sales=105220 cost=25937 wages=41020 net=34763 cash=542507 guests=65/65 moves=704 failures=0 satisfaction=53.56 stars=2.0560
+standard day=5 sales=97970 cost=30999 wages=48300 net=15171 cash=496028 guests=57/57 moves=686 failures=0 satisfaction=62.14 stars=2.4216
+standard day=6 sales=122120 cost=37107 wages=48300 net=33213 cash=498441 guests=73/73 moves=813 failures=0 satisfaction=60.99 stars=2.7335
+standard day=7 sales=139790 cost=42402 wages=48300 net=45588 cash=520029 guests=74/74 moves=876 failures=0 satisfaction=57.15 stars=2.9993
+standard day=8 sales=137030 cost=42024 wages=48300 net=43206 cash=563235 guests=73/73 moves=825 failures=0 satisfaction=55.89 stars=3.1515
+standard day=9 sales=121890 cost=36597 wages=48300 net=33493 cash=591928 guests=70/70 moves=756 failures=0 satisfaction=58.34 stars=3.3899
+standard day=10 sales=152720 cost=46416 wages=48300 net=54504 cash=640932 guests=83/83 moves=949 failures=0 satisfaction=58.51 stars=3.4887
+standard day=11 sales=127280 cost=38424 wages=48300 net=37056 cash=677988 guests=76/76 moves=841 failures=0 satisfaction=61.08 stars=3.5539
+standard day=12 sales=138910 cost=43781 wages=48300 net=43329 cash=721317 guests=79/79 moves=875 failures=0 satisfaction=56.80 stars=3.7384
+standard day=13 sales=151790 cost=47424 wages=48300 net=52566 cash=769083 guests=79/79 moves=918 failures=0 satisfaction=57.26 stars=3.8440
+standard day=14 sales=131680 cost=39504 wages=48300 net=40376 cash=809459 guests=70/70 moves=811 failures=0 satisfaction=60.04 stars=4.0066
+standard day=15 sales=130550 cost=45030 wages=48300 net=33720 cash=843179 guests=69/69 moves=849 failures=0 satisfaction=57.24 stars=4.0622
+standard day=16 sales=143610 cost=43083 wages=48300 net=48727 cash=891906 guests=74/74 moves=871 failures=0 satisfaction=58.48 stars=4.1209
+standard day=17 sales=129480 cost=31942 wages=48300 net=45738 cash=931644 guests=72/72 moves=816 failures=0 satisfaction=60.15 stars=4.1838
+standard day=18 sales=141860 cost=42788 wages=48300 net=47272 cash=978916 guests=74/74 moves=867 failures=0 satisfaction=61.36 stars=4.4197
+standard day=19 sales=155510 cost=46653 wages=48300 net=57057 cash=1035973 guests=79/79 moves=886 failures=0 satisfaction=58.68 stars=4.6389
+standard day=20 sales=125620 cost=38571 wages=48300 net=35249 cash=1071222 guests=68/68 moves=786 failures=0 satisfaction=58.72 stars=4.6982
+standard day=21 sales=138430 cost=41529 wages=48300 net=45101 cash=1111523 guests=76/76 moves=869 failures=0 satisfaction=62.81 stars=4.8177
+standard day=22 sales=127480 cost=40293 wages=48300 net=35387 cash=1146910 guests=77/77 moves=845 failures=0 satisfaction=59.09 stars=4.9779
+standard day=23 sales=146130 cost=43839 wages=48300 net=50491 cash=1197401 guests=80/80 moves=863 failures=0 satisfaction=60.38 stars=5.0000
+standard day=24 sales=156640 cost=47292 wages=48300 net=57548 cash=1254949 guests=83/83 moves=927 failures=0 satisfaction=63.57 stars=5.0000
+standard day=25 sales=148250 cost=44675 wages=48300 net=51775 cash=1301924 guests=83/83 moves=928 failures=0 satisfaction=64.36 stars=5.0000
+standard day=26 sales=125630 cost=38766 wages=48300 net=35064 cash=1336988 guests=66/66 moves=809 failures=0 satisfaction=61.66 stars=5.0000
+standard day=27 sales=115090 cost=35127 wages=48300 net=28163 cash=1365151 guests=66/66 moves=746 failures=0 satisfaction=65.41 stars=5.0000
+standard day=28 sales=141640 cost=35746 wages=48300 net=54094 cash=1418045 guests=77/77 moves=905 failures=0 satisfaction=59.46 stars=5.0000
+standard day=29 sales=127370 cost=38211 wages=48300 net=37359 cash=1455404 guests=68/68 moves=798 failures=0 satisfaction=61.71 stars=5.0000
+standard day=30 sales=139310 cost=43908 wages=48300 net=43602 cash=1379006 guests=76/76 moves=882 failures=0 satisfaction=62.14 stars=5.0000
+standard total: sales=3935350 month_net=879006 cash=1379006 stars=5.0000 guests=2181 moves=24748 failures=0 pairs=10 changed_favorites=12
+passive day=1 sales=109530 cost=34851 wages=33250 net=37929 cash=537929 guests=71/71 moves=746 failures=0 satisfaction=52.19 stars=1.2063
+passive day=2 sales=92400 cost=30272 wages=33250 net=25378 cash=563307 guests=63/63 moves=677 failures=0 satisfaction=51.30 stars=1.5220
+passive day=3 sales=99200 cost=30387 wages=33250 net=32063 cash=595370 guests=55/55 moves=695 failures=0 satisfaction=54.06 stars=1.8508
+passive day=4 sales=98190 cost=23570 wages=33250 net=37870 cash=632040 guests=60/60 moves=661 failures=0 satisfaction=55.74 stars=2.0997
+passive day=5 sales=92980 cost=30231 wages=33250 net=25999 cash=658039 guests=59/59 moves=651 failures=0 satisfaction=58.03 stars=2.4160
+passive day=6 sales=107570 cost=32271 wages=33250 net=38549 cash=696588 guests=71/71 moves=713 failures=0 satisfaction=54.34 stars=2.6481
+passive day=7 sales=107030 cost=34101 wages=33250 net=36179 cash=732767 guests=68/68 moves=747 failures=0 satisfaction=54.47 stars=2.8818
+passive day=8 sales=104000 cost=31200 wages=33250 net=36050 cash=768817 guests=65/65 moves=697 failures=0 satisfaction=53.41 stars=3.0278
+passive day=9 sales=124980 cost=37674 wages=33250 net=50556 cash=819373 guests=74/74 moves=817 failures=0 satisfaction=55.14 stars=3.2582
+passive day=10 sales=99280 cost=30780 wages=33250 net=31750 cash=851123 guests=68/68 moves=754 failures=0 satisfaction=57.08 stars=3.3534
+passive day=11 sales=110380 cost=34722 wages=33250 net=38908 cash=890031 guests=83/83 moves=796 failures=0 satisfaction=52.17 stars=3.3963
+passive day=12 sales=65720 cost=28865 wages=33250 net=105 cash=890136 guests=77/77 moves=671 failures=0 satisfaction=45.70 stars=3.4930
+passive day=13 sales=102630 cost=32418 wages=33250 net=33462 cash=923598 guests=70/70 moves=729 failures=0 satisfaction=57.17 stars=3.5984
+passive day=14 sales=108390 cost=32517 wages=33250 net=39123 cash=962721 guests=74/74 moves=748 failures=0 satisfaction=56.99 stars=3.6934
+passive day=15 sales=100310 cost=35758 wages=33250 net=27802 cash=990523 guests=63/63 moves=714 failures=0 satisfaction=57.80 stars=3.7504
+passive day=16 sales=115850 cost=37488 wages=33250 net=41612 cash=1032135 guests=76/76 moves=801 failures=0 satisfaction=52.12 stars=3.7932
+passive day=17 sales=97040 cost=23298 wages=33250 net=36992 cash=1067927 guests=70/70 moves=701 failures=0 satisfaction=63.22 stars=3.8638
+passive day=18 sales=120210 cost=36488 wages=33250 net=46972 cash=1114899 guests=81/81 moves=809 failures=0 satisfaction=58.22 stars=4.0918
+passive day=19 sales=102070 cost=31206 wages=33250 net=34114 cash=1149013 guests=68/68 moves=718 failures=0 satisfaction=56.04 stars=4.2444
+passive day=20 sales=103800 cost=35625 wages=33250 net=31425 cash=1180438 guests=77/77 moves=778 failures=0 satisfaction=50.70 stars=4.2836
+passive day=21 sales=111020 cost=33306 wages=33250 net=40964 cash=1221402 guests=64/64 moves=703 failures=0 satisfaction=55.15 stars=4.3840
+passive day=22 sales=98480 cost=30225 wages=33250 net=31505 cash=1252907 guests=62/62 moves=697 failures=0 satisfaction=57.74 stars=4.4808
+passive day=23 sales=91430 cost=27429 wages=33250 net=27251 cash=1280158 guests=59/59 moves=627 failures=0 satisfaction=63.95 stars=4.6332
+passive day=24 sales=121410 cost=36663 wages=33250 net=47997 cash=1328155 guests=80/80 moves=837 failures=0 satisfaction=59.33 stars=4.6940
+passive day=25 sales=110130 cost=34253 wages=33250 net=39127 cash=1367282 guests=83/83 moves=780 failures=0 satisfaction=59.38 stars=4.8249
+passive day=26 sales=102600 cost=31683 wages=33250 net=34167 cash=1401449 guests=70/70 moves=718 failures=0 satisfaction=59.00 stars=4.8849
+passive day=27 sales=67370 cost=23628 wages=33250 net=6992 cash=1408441 guests=65/65 moves=577 failures=0 satisfaction=48.94 stars=4.9197
+passive day=28 sales=100820 cost=25318 wages=33250 net=38752 cash=1445993 guests=71/71 moves=731 failures=0 satisfaction=56.31 stars=5.0000
+passive day=29 sales=98120 cost=29676 wages=33250 net=31694 cash=1477687 guests=65/65 moves=714 failures=0 satisfaction=58.33 stars=5.0000
+passive day=30 sales=101890 cost=32139 wages=33250 net=33001 cash=1390688 guests=65/65 moves=700 failures=0 satisfaction=61.18 stars=5.0000
+passive total: sales=3064830 month_net=890688 cash=1390688 stars=5.0000 guests=2077 moves=21707 failures=0 pairs=6 changed_favorites=0
+Phase 4: PASS (431/431 checks)
+exit=0
+
+[Phase 5]
+$ XDG_DATA_HOME=/tmp/izakaya-delivery-run_phase5 godot --headless --path game --script res://tests/run_phase5.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Forced events=15 choices=35
+Customer parties=[13, 5, 6, 2, 3, 5] tourist specialty share=0.167 student specialty share=0.000 orders={ 1: { "豚バラ串": 5, "生ビール": 5, "焼き鳥盛り": 2, "日本酒": 2, "つくね": 1, "梅サワー": 3, "ハイボール": 13, "焼きおにぎり": 2, "鶏の唐揚げ": 2, "焼き野菜": 1 }, 5: { "炙りしめ鯖": 3, "梅サワー": 2, "焼きおにぎり": 4, "ハイボール": 13, "豚バラ串": 4, "つくね": 3, "日本酒": 4, "生ビール": 9, "焼き鳥盛り": 4, "鶏の唐揚げ": 2 }, 0: { "焼きおにぎり": 4, "ハイボール": 5, "焼き鳥盛り": 3, "生ビール": 5, "炙りしめ鯖": 2, "つくね": 1, "日本酒": 7, "豚バラ串": 1, "鶏の唐揚げ": 2, "梅サワー": 1 }, 3: { "焼きおにぎり": 1, "梅サワー": 1, "つくね": 2, "ハイボール": 2 }, 4: { "鶏の唐揚げ": 3, "梅サワー": 5, "日本酒": 5, "生ビール": 1, "焼き鳥盛り": 1, "炙りしめ鯖": 1, "焼き野菜": 1, "ハイボール": 1 }, 2: { "焼きおにぎり": 1, "日本酒": 5, "焼き野菜": 3, "梅サワー": 4, "生ビール": 6, "つくね": 5, "ハイボール": 3, "炙りしめ鯖": 2, "焼き鳥盛り": 1 } }
+Promotion flyer (5 seeds): guests 305 -> 370, parties 150 -> 170, target parties 37 -> 52
+Promotion sns (5 seeds): guests 305 -> 351, parties 150 -> 178, target parties 5 -> 42
+Promotion coupon (5 seeds): guests 305 -> 385, parties 150 -> 188, target parties 8 -> 35
+Phase 5: PASS (238/238 checks)
+exit=0
+
+[Balance]
+See balance_phase5.txt for seed/policy results and reproduction command.
+exit=0
+
+[Japanese copy]
+yomiyasu lint: 0; diff: 2 register checks reviewed; meaning_risk=0; verified.

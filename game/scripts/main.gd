@@ -10,7 +10,7 @@ const ORIGIN := Vector2(426, 140)
 const PLACEMENT_SCALE := 0.76
 const PLACEMENT_OFFSET := Vector2(-24, 55)
 const STATUS := ["入口待ち", "案内中", "注文待ち", "料理待ち", "飲食中", "会計待ち", "退店中"]
-const CUSTOMER_COLORS := [Color("#7489ab"), Color("#c39157"), Color("#bd7494")]
+const CUSTOMER_COLORS := [Color("#7489ab"), Color("#c39157"), Color("#bd7494"), Color("#9db658"), Color("#8172bd"), Color("#51aab7")]
 const FURNITURE_COLORS := {
 	"counter": Color("#a26344"), "table": Color("#ae7452"), "chair": Color("#805540"),
 	"tatami": Color("#81945c"), "decor": Color("#54836b"),
@@ -223,7 +223,7 @@ func _management() -> void:
 	for title in ["メニュー", "開発", "採用・育成", "配置"]:
 		_button(tabs, title, _change_tab.bind(title), title != open_tab)
 	tabs = _row(box)
-	for title in ["図鑑", "常連名鑑"]:
+	for title in ["図鑑", "常連名鑑", "宣伝"]:
 		_button(tabs, title, _change_tab.bind(title), title != open_tab)
 	var body := _scroll(box, 330)
 	scroll = body.get_parent()
@@ -235,6 +235,7 @@ func _management() -> void:
 		"開発": _development_tab(body)
 		"採用・育成": _staff_tab(body)
 		"図鑑": _collection_tab(body)
+		"宣伝": _promotion_tab(body)
 	_button(box, "営業を始める", func() -> void:
 		campaign.open_shop()
 		accumulator = 0.0
@@ -268,6 +269,8 @@ func _change_tab(tab: String) -> void:
 
 func _menu_tab(body: VBoxContainer) -> void:
 	_label(body, "提供中 %d / 40品" % campaign.state.prices.size(), 19)
+	if campaign.state.opening_effects.get("seasonal", false):
+		_label(body, "本日限定　初鰹のたたき ¥950", 15)
 	for index in campaign.catalog.size():
 		var item: Dictionary = campaign.catalog[index]
 		if campaign.state.prices.has(index):
@@ -315,13 +318,27 @@ func _development_tab(body: VBoxContainer) -> void:
 			campaign.trial(ingredient, method)
 			_render(), campaign.state.trial_day != campaign.state.day and campaign.state.funds >= Management.TRIAL_COST)
 
+func _promotion_tab(body: VBoxContainer) -> void:
+	var day: int = campaign.state.day
+	var tomorrow := campaign.active_promotions(day + 1)
+	var scheduled := tomorrow.filter(func(entry: Dictionary) -> bool: return entry.has("id"))
+	_label(body, "明日から有効。重ねがけは合計%d件まで（明日 %d件）。" % [Management.PROMOTION_LIMIT, scheduled.size()], 15, true)
+	for id in Management.PROMOTIONS:
+		var offer: Dictionary = Management.PROMOTIONS[id]
+		_label(body, "%d日間、%sが来店しやすくなります。" % [offer.days, offer.audience], 14, true)
+		_button(body, "%s  ¥%d" % [offer.label, offer.fee], _manage.bind(campaign.promote.bind(id)), campaign.can_promote(id))
+	for entry in campaign.state.promotions:
+		if entry.has("id") and entry.end > day:
+			_label(body, "%s　%d〜%d日目" % [Management.PROMOTIONS[entry.id].label, entry.start, entry.end - 1], 14)
+
 func _worker_label(worker: Dictionary) -> String:
 	var role: String = "ホール" if worker.role == "hall" else "厨房・" + Management.UPGRADES[worker.station][0]
 	return "%s　%s　時給 ¥%d
-%s %d　移動 %.1f　体力 %d" % [
+%s %d　移動 %.1f　体力 %d
+%s" % [
 		worker.name, role, worker.wage, "接客" if worker.role == "hall" else "調理",
 		roundi(minf(0.99, worker.skill + int(worker.xp) * 0.003) * 100),
-		worker.speed, roundi(worker.stamina * 100)]
+		worker.speed, roundi(worker.stamina * 100), Management.TRAITS[worker["trait"]]]
 
 func _staff_tab(body: VBoxContainer) -> void:
 	var staff: Array = campaign.state.staff
@@ -660,11 +677,11 @@ func _draw() -> void:
 			var regular: bool = int(profile.get("loyalty", 0)) >= Campaign.REGULAR_LEVEL
 			entries.append({"point": point, "color": Color("#cba96a") if regular else CUSTOMER_COLORS[party.kind],
 				"detail": "%s　%s" % [profile.get("name", "お客さん"), STATUS[party.state]],
-				"state": party.state if i == 0 else -1, "bubble": party.pairing if party.state == Simulation.State.EAT and party.age < 5 else "", "seated": seated, "role": party.kind})
+				"state": party.state if i == 0 else -1, "bubble": simulation.bubble_text(party) if i == 0 else "", "seated": seated, "role": party.kind, "staff": false})
 	for worker in (simulation.hall + simulation.kitchen if simulation != null else []):
 		entries.append({"point": _point(worker.body.position),
 			"color": Color("#be524e") if worker.station.is_empty() else Color("#4a9b83"),
-			"state": -1, "seated": false, "role": 3,
+			"state": -1, "seated": false, "role": 3, "staff": true,
 			"detail": worker.name + ("　ホール" if worker.station.is_empty() else "　厨房") + ("　待機中" if worker.task.is_empty() else "　作業中")})
 	people = entries.filter(func(item: Dictionary) -> bool: return item.has("detail"))
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.point.y < b.point.y)
@@ -691,7 +708,7 @@ func _draw_person(point: Vector2, person: Dictionary) -> void:
 	draw_rect(Rect2(point + Vector2(-width / 2.0, -height - 2), Vector2(width, height)), person.color)
 	draw_rect(Rect2(point + Vector2(-7, -height - 15), Vector2(14, 14)), Color("#eac19f"))
 	draw_rect(Rect2(point + Vector2(-8, -height - 17), Vector2(16, 5)), Color("#352831"))
-	if person.role == 3:
+	if person.staff:
 		draw_rect(Rect2(point + Vector2(-2, -height - 1), Vector2(4, height - 1)), Color("#e4d8bf"))
 	if person.state >= 0:
 		var bubble: String = person.get("bubble", "")

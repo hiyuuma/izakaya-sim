@@ -1,0 +1,1 @@
+docs/briefs/PHASE6_BRIEF.md を読んで、その指示通りに Phase 6（アート量産・音・書き出し、最終フェーズ）を実施してください。設計の正本は docs/DESIGN.md、作風の正本は assets/trial/ の試作3点です。節目ごとに reports/PHASE6_PROGRESS.md へ進捗を追記してください（再開時に続きが分かる粒度で）。全て完了したら reports/FINAL_REPORT.md を納品し、最後に reports/phase6_done.flag を作成してください。git commit は失敗してよい（司令塔がコミットします）。
