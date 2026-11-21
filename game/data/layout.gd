@@ -19,25 +19,27 @@ const EQUIPMENT := {
 	"drinks": {"cell": Vector2i(12, 1), "access": Vector2i(12, 2), "capacity": 1},
 }
 
-static func furniture() -> Array[Dictionary]:
+static func furniture(tables: Array = TABLES, decor: Vector2i = Vector2i(-1, -1)) -> Array[Dictionary]:
 	var objects: Array[Dictionary] = [{"cell": REGISTER, "kind": "register"}]
 	for cell in COUNTER:
 		objects.append({"cell": cell, "kind": "counter"})
-	for cell in TABLES:
-		objects.append({"cell": cell, "kind": "table"})
+	for cell in tables:
+		objects.append({"cell": cell, "kind": "tatami" if tables.size() > 3 and cell == tables[3] else "table"})
 	for station in EQUIPMENT:
 		objects.append({"cell": EQUIPMENT[station].cell, "kind": station})
-	for group in seat_groups():
+	if decor.x >= 0:
+		objects.append({"cell": decor, "kind": "decor"})
+	for group in seat_groups(tables):
 		for seat in group.seats:
 			objects.append({"cell": seat.cell, "kind": "chair"})
 	return objects
 
-static func seat_groups() -> Array[Dictionary]:
+static func seat_groups(tables: Array = TABLES) -> Array[Dictionary]:
 	var groups: Array[Dictionary] = []
 	for cell in COUNTER:
 		groups.append({"owner": -1, "seats": [
 			{"cell": cell + Vector2i.DOWN, "access": cell + Vector2i(0, 2)}]})
-	for cell in TABLES:
+	for cell in tables:
 		var seats: Array[Dictionary] = []
 		for i in CHAIR_OFFSETS.size():
 			seats.append({"cell": cell + CHAIR_OFFSETS[i], "access": cell + SERVICE_OFFSETS[i]})

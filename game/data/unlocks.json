@@ -1,0 +1,152 @@
+[
+  {
+    "name": "塩つくね",
+    "price": 760,
+    "cost": 228,
+    "minutes": 3,
+    "station": "grill",
+    "quality": 79,
+    "affinity": [
+      4,
+      5,
+      6
+    ],
+    "stars": 1.0,
+    "fee": 5000
+  },
+  {
+    "name": "手羽先",
+    "price": 940,
+    "cost": 282,
+    "minutes": 4,
+    "station": "grill",
+    "quality": 80,
+    "affinity": [
+      5,
+      5,
+      5
+    ],
+    "stars": 1.1,
+    "fee": 5750
+  },
+  {
+    "name": "厚揚げの炙り",
+    "price": 720,
+    "cost": 216,
+    "minutes": 3,
+    "station": "grill",
+    "quality": 81,
+    "affinity": [
+      6,
+      5,
+      4
+    ],
+    "stars": 1.2,
+    "fee": 6500
+  },
+  {
+    "name": "帆立のバター焼き",
+    "price": 1260,
+    "cost": 378,
+    "minutes": 5,
+    "station": "grill",
+    "quality": 82,
+    "affinity": [
+      4,
+      5,
+      6
+    ],
+    "stars": 1.3,
+    "fee": 7250
+  },
+  {
+    "name": "焼きねぎの味噌添え",
+    "price": 740,
+    "cost": 222,
+    "minutes": 3,
+    "station": "grill",
+    "quality": 83,
+    "affinity": [
+      5,
+      5,
+      5
+    ],
+    "stars": 1.4,
+    "fee": 8000
+  },
+  {
+    "name": "牛串",
+    "price": 1380,
+    "cost": 414,
+    "minutes": 5,
+    "station": "grill",
+    "quality": 79,
+    "affinity": [
+      6,
+      5,
+      4
+    ],
+    "stars": 1.5,
+    "fee": 8750
+  },
+  {
+    "name": "麦焼酎",
+    "price": 700,
+    "cost": 210,
+    "minutes": 1,
+    "station": "drinks",
+    "quality": 80,
+    "affinity": [
+      4,
+      5,
+      6
+    ],
+    "stars": 1.6,
+    "fee": 9500
+  },
+  {
+    "name": "柚子サワー",
+    "price": 760,
+    "cost": 228,
+    "minutes": 1.2,
+    "station": "drinks",
+    "quality": 81,
+    "affinity": [
+      5,
+      5,
+      5
+    ],
+    "stars": 1.7,
+    "fee": 10250
+  },
+  {
+    "name": "純米吟醸",
+    "price": 1080,
+    "cost": 324,
+    "minutes": 1,
+    "station": "drinks",
+    "quality": 82,
+    "affinity": [
+      6,
+      5,
+      4
+    ],
+    "stars": 1.8,
+    "fee": 11000
+  },
+  {
+    "name": "黒ビール",
+    "price": 820,
+    "cost": 246,
+    "minutes": 1,
+    "station": "drinks",
+    "quality": 83,
+    "affinity": [
+      4,
+      5,
+      6
+    ],
+    "stars": 1.9,
+    "fee": 11750
+  }
+]

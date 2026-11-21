@@ -26,13 +26,13 @@ var reroutes := 0
 var slowed_minutes := 0.0
 var max_stalled := 0.0
 
-func _init() -> void:
+func _init(objects: Array = Layout.furniture()) -> void:
 	grid.region = Rect2i(Vector2i.ZERO, Layout.SIZE)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
 	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
 	grid.update()
-	for object in Layout.furniture():
+	for object in objects:
 		grid.set_point_solid(object.cell)
 
 func go(walker: Walker, goal: Vector2i) -> void:

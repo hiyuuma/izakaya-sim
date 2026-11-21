@@ -14,6 +14,12 @@ enum Kind {SOLO, GROUP, COUPLE}
 
 class Party:
 	var id: int
+	var regular := -1
+	var favorite := ""
+	var preferred_seat := -1
+	var visited_seat := -1
+	var paid := false
+	var price_fairness := 0.0
 	var kind: int
 	var members: Array[Navigation.Walker] = []
 	var state := State.ENTRY
@@ -39,7 +45,16 @@ class Worker:
 	var phase := 0
 	var remaining := 0.0
 
-var navigation := Navigation.new()
+var navigation: Navigation
+var furniture: Array[Dictionary]
+var campaign := false
+var profiles: Array = []
+var returning := 0
+var reservation := 0
+var discount := 0.0
+var ambience := 0.0
+var mood := 0.0
+var popularity := {}
 var random := RandomNumberGenerator.new()
 var seats := Layout.seat_groups()
 var menu: Array
@@ -65,9 +80,20 @@ var party_counts := [0, 0, 0]
 var closing_rounds_cancelled := 0
 var movement_errors := 0
 
-func _init(seed_value: int = 721) -> void:
+func _init(seed_value: int = 721, options: Dictionary = {}) -> void:
 	random.seed = seed_value
 	menu = JSON.parse_string(FileAccess.get_file_as_string("res://data/menu.json"))
+	campaign = not options.is_empty()
+	furniture = Layout.furniture(options.get("tables", Layout.TABLES), options.get("decor", Vector2i(-1, -1)))
+	navigation = Navigation.new(furniture)
+	if campaign:
+		seats = Layout.seat_groups(options.tables)
+		menu = options.menu
+		profiles = options.profiles
+		reservation = options.booking
+		discount = options.discount
+		var decor: Vector2i = options.decor
+		ambience = 3.0 if decor.x == 0 or decor.y == 0 else 5.0
 	_add_worker(hall, Layout.PAY, 0.8)
 	_add_worker(hall, Layout.PICKUP, 0.65)
 	_add_worker(kitchen, Layout.EQUIPMENT.grill.access, 0.85, "grill")
@@ -142,6 +168,19 @@ func _arrive() -> void:
 	match party.kind:
 		Kind.COUPLE: count = 2
 		Kind.GROUP: count = random.randi_range(3, 4)
+	if campaign:
+		next_arrival -= minf(1.5, (float(profiles[0].get("stars", 1.0)) - 1.0) * 0.75)
+		if party.id == 0 and reservation > 0:
+			count = reservation
+			party.kind = Kind.GROUP if count == 4 else Kind.COUPLE
+		elif party.id in [1, 5, 10, 16]:
+			var profile: Dictionary = profiles[returning]
+			party.regular = returning
+			returning += 1
+			party.kind = profile.kind
+			count = profile.count
+			party.favorite = profile.favorite
+			party.preferred_seat = profile.seat
 	party.budget = count * [2400, 3100, 2750][party.kind]
 	party.patience = float([12, 17, 15][party.kind])
 	for i in count:
@@ -205,11 +244,16 @@ func _update_queues() -> void:
 		if party.state != State.ENTRY:
 			continue
 		if party.seat_group < 0:
-			for index in seats.size():
+			var candidates := range(seats.size())
+			if party.preferred_seat >= 0:
+				candidates.erase(party.preferred_seat)
+				candidates.push_front(party.preferred_seat)
+			for index in candidates:
 				var group: Dictionary = seats[index]
 				if group.owner < 0 and group.seats.size() >= party.members.size():
 					group.owner = party.id
 					party.seat_group = index
+					party.visited_seat = index
 					_queue_hall(party, "guide", State.ENTRY)
 					break
 		_send_party(party, Layout.ENTRY_QUEUE[mini(waiting, Layout.ENTRY_QUEUE.size() - 1)])
@@ -302,10 +346,19 @@ func _update_hall(worker: Worker) -> void:
 		"serve":
 			_serve(party, worker.task.order)
 		"cash":
+			party.paid = true
 			revenue += party.tab
 			paid_guests += party.members.size()
 			_request_exit(party)
 	worker.task = {}
+
+func _item_weight(party: Party, dish: Dictionary) -> int:
+	var weight := int(dish.affinity[party.kind])
+	if campaign:
+		var ratio := float(dish.price) / float(dish.recommended)
+		weight += 5 if party.favorite == dish.name else 0
+		weight = maxi(1, roundi(weight / (ratio * ratio)))
+	return weight
 
 func _choose_item(party: Party, station: String) -> Dictionary:
 	var total := 0
@@ -313,17 +366,17 @@ func _choose_item(party: Party, station: String) -> Dictionary:
 	for dish in menu:
 		if dish.station == station:
 			options.append(dish)
-			total += int(dish.affinity[party.kind])
+			total += _item_weight(party, dish)
 	var pick := random.randi_range(1, total)
 	for dish in options:
-		pick -= int(dish.affinity[party.kind])
+		pick -= _item_weight(party, dish)
 		if pick <= 0:
 			return dish
 	return options.back()
 
 func _place_order(party: Party) -> void:
 	_transition(party, State.FOOD)
-	var order := {"pending": 0, "quality": 0.0, "price": 0, "items": 0, "drinks": 0}
+	var order := {"pending": 0, "quality": 0.0, "price": 0, "items": 0, "drinks": 0, "fairness": 0.0, "counts": {}}
 	for i in party.members.size():
 		var stations := ["grill", "drinks"] if party.rounds == 0 else ["drinks"]
 		for station in stations:
@@ -339,6 +392,9 @@ func _place_order(party: Party) -> void:
 				order.pending += 1
 			else:
 				batch.quantity += 1
+			if campaign:
+				order.fairness += clampf((1.0 - float(dish.price) / float(dish.recommended)) * 35.0, -75, 18)
+				order.counts[dish.name] = int(order.counts.get(dish.name, 0)) + 1
 			order.price += int(dish.price)
 			order.items += 1
 			order.drinks += int(station == "drinks")
@@ -354,7 +410,7 @@ func _update_kitchen(worker: Worker) -> void:
 		if worker.remaining > 0.0:
 			return
 		_release_equipment(worker)
-		ingredient_cost += int(worker.task.dish.cost) * int(worker.task.quantity)
+		ingredient_cost += roundi(int(worker.task.dish.cost) * int(worker.task.quantity) * (1.0 - discount))
 		worker.phase = 1
 		navigation.go(worker.body, Layout.PICKUP)
 		return
@@ -398,6 +454,9 @@ func _release_equipment(worker: Worker) -> void:
 func _serve(party: Party, order: Dictionary) -> void:
 	party.tab += int(order.price)
 	party.quality += float(order.quality)
+	party.price_fairness += order.fairness
+	for dish in order.counts:
+		popularity[dish] = int(popularity.get(dish, 0)) + int(order.counts[dish])
 	party.served_items += int(order.items)
 	party.intoxication = minf(0.85, party.intoxication + 0.23 * float(order.drinks) / party.members.size())
 	party.rounds += 1
@@ -406,12 +465,25 @@ func _serve(party: Party, order: Dictionary) -> void:
 	_transition(party, State.EAT)
 	party.duration = float([9, 14, 12][party.kind]) * (1.0 if party.rounds == 1 else 0.56)
 
-func _satisfaction(party: Party) -> float:
+func satisfaction_parts(party: Party) -> Dictionary:
 	var quality := party.quality / party.served_items if party.served_items > 0 else 54.0
 	var price_ratio := float(party.tab) / party.budget
-	var value := clampf(96.0 - 32.0 * price_ratio - 50.0 * maxf(0.0, price_ratio - 1.0), 0, 100)
-	return clampf(0.45 * quality + 0.30 * value + 21.0 + party.hospitality * 6.0
-		- 1.4 * party.waited - 0.35 * party.congestion, 0.0, 100.0)
+	var fairness := party.price_fairness / maxi(1, party.served_items)
+	var value := clampf(96.0 - 32.0 * price_ratio - 50.0 * maxf(0.0, price_ratio - 1.0) + fairness, 0, 100)
+	return {"quality": 0.45 * quality, "price": 0.30 * value, "service": party.hospitality * 6.0,
+		"wait": -1.4 * party.waited, "ambience": 21.0 + ambience + mood - 0.35 * party.congestion}
+
+func _satisfaction(party: Party) -> float:
+	var parts := satisfaction_parts(party)
+	return clampf(parts.quality + parts.price + parts.service + parts.wait + parts.ambience, 0.0, 100.0)
+
+func satisfaction_breakdown() -> Dictionary:
+	var totals := {"quality": 0.0, "price": 0.0, "service": 0.0, "wait": 0.0, "ambience": 0.0}
+	for party in parties:
+		var parts := satisfaction_parts(party)
+		for key in totals:
+			totals[key] += float(parts[key]) * party.members.size() / maxi(1, arrived)
+	return totals
 
 func average_satisfaction() -> float:
 	var total := satisfaction_total
