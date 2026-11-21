@@ -5,6 +5,8 @@ const Simulation = preload("res://scripts/simulation.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const Management = preload("res://data/management.gd")
 const Events = preload("res://data/events.gd")
+const ShopArt = preload("res://scripts/shop_art.gd")
+const ShopAudio = preload("res://scripts/shop_audio.gd")
 const CAPTURE = preload("res://scripts/capture.gd")
 const ORIGIN := Vector2(426, 140)
 const PLACEMENT_SCALE := 0.76
@@ -22,7 +24,7 @@ var on_title := true
 var ui: Control
 var hud: Label
 var status: Label
-var japanese_font := SystemFont.new()
+var japanese_font := preload("res://fonts/NotoSansCJKjp-Game.otf")
 var speed := 1
 var paused := false
 var accumulator := 0.0
@@ -37,10 +39,12 @@ var scroll_offset := 0
 var valid_cells := {}
 var people: Array[Dictionary] = []
 var capture_mode := false
+var art := ShopArt.new()
+var audio := ShopAudio.new()
+var animation_time := 0.0
 
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color("#20191a"))
-	japanese_font.font_names = ["Noto Sans CJK JP", "Yu Gothic", "Hiragino Sans", "sans-serif"]
 	var theme := Theme.new()
 	theme.default_font = japanese_font
 	theme.default_font_size = 16
@@ -69,6 +73,7 @@ func _ready() -> void:
 	ui.theme = theme
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(ui)
+	add_child(audio)
 	_render()
 	capture_mode = "--capture" in OS.get_cmdline_user_args()
 	if capture_mode:
@@ -78,6 +83,10 @@ func _editing() -> bool:
 	return not on_title and campaign.state.stage == "management"
 
 func _render() -> void:
+	var service: bool = not on_title and campaign.state.stage == "service"
+	audio.set_service(service)
+	if service and campaign.sim != null and not campaign.sim.sound.is_connected(audio.play_effect):
+		campaign.sim.sound.connect(audio.play_effect)
 	for child in ui.get_children():
 		ui.remove_child(child)
 		child.queue_free()
@@ -165,8 +174,8 @@ func _scroll(parent: VBoxContainer, height: int) -> VBoxContainer:
 	return rows
 
 func _title() -> void:
-	var box := _panel(Rect2(285, 101, 510, 415))
-	_label(box, "居酒屋ほろよい堂", 37)
+	var box := _panel(Rect2(42, 110, 355, 380))
+	_label(box, "居酒屋ほろよい堂", 32)
 	_label(box, "30営業日で店の評判を星3に上げる", 18)
 	_button(box, "新しく始める", func() -> void:
 		campaign = Campaign.new(campaign.store)
@@ -488,6 +497,7 @@ func _update_hud() -> void:
 func _process(delta: float) -> void:
 	if on_title or campaign.state.stage != "service" or paused or campaign.pending != "" or capture_mode:
 		return
+	animation_time += delta * speed
 	accumulator += minf(delta, 0.25) * speed * 1.4
 	while accumulator >= Campaign.Simulation.STEP:
 		campaign.step()
@@ -635,39 +645,69 @@ func _block(center: Vector2, width: float, depth: float, height: float, color: C
 	_diamond(top, width, depth, color)
 
 func _draw() -> void:
-	if on_title or campaign.state.stage in ["settlement", "interim", "complete", "bankrupt"]:
+	if on_title:
+		var background: Texture2D = art.textures.get("title")
+		if background != null:
+			draw_texture_rect(background, Rect2(275, 29, 790, 527), false)
+		return
+	if campaign.state.stage in ["settlement", "interim", "complete", "bankrupt"]:
 		return
 	var editing := _editing()
 	var scale_factor := PLACEMENT_SCALE if editing else 1.0
 	for y in Layout.SIZE.y:
 		for x in Layout.SIZE.x:
 			var shade := Color("#654939") if x % 2 == 0 else Color("#705140")
+			var point := _point(Vector2(x, y))
+			if not art.draw_part(self, "floor%d" % ((x * 7 + y * 3 + x * y) % 3), point, scale_factor):
+				_diamond(point, 30.6 * scale_factor, 15.3 * scale_factor, shade)
 			if editing and selected != -2:
-				shade = Color("#567352") if valid_cells.has(Vector2i(x, y)) else Color("#6b4141")
-			_diamond(_point(Vector2(x, y)), 30.6 * scale_factor, 15.3 * scale_factor, shade)
+				var highlight := Color("#567352") if valid_cells.has(Vector2i(x, y)) else Color("#6b4141")
+				highlight.a = 0.62
+				_diamond(point, 30.6 * scale_factor, 15.3 * scale_factor, highlight)
 	for x in Layout.SIZE.x:
-		_block(_point(Vector2(x, -1)), 32 * scale_factor, 16 * scale_factor, 35 * scale_factor, Color("#634450"))
+		var point := _point(Vector2(x, -1))
+		if not art.draw_part(self, "wall", point, scale_factor):
+			_block(point, 32 * scale_factor, 16 * scale_factor, 35 * scale_factor, Color("#634450"))
 	for y in Layout.SIZE.y:
-		_block(_point(Vector2(-1, y)), 32 * scale_factor, 16 * scale_factor, 35 * scale_factor, Color("#73505a"))
+		var point := _point(Vector2(-1, y))
+		if not art.draw_part(self, "wall", point, scale_factor):
+			_block(point, 32 * scale_factor, 16 * scale_factor, 35 * scale_factor, Color("#73505a"))
 	for cell in Layout.ENTRY_QUEUE + Layout.PAY_QUEUE:
 		_diamond(_point(Vector2(cell)), 9, 4, Color("#95705a"))
 	_diamond(_point(Vector2(Layout.ENTRY)), 30 * scale_factor, 14 * scale_factor, Color("#957044"))
-	_diamond(_point(Vector2(Layout.PICKUP)), 27 * scale_factor, 12 * scale_factor, Color("#7b8e69"))
+	if not art.draw_part(self, "pickup", _point(Vector2(Layout.PICKUP)), scale_factor):
+		_diamond(_point(Vector2(Layout.PICKUP)), 27 * scale_factor, 12 * scale_factor, Color("#7b8e69"))
 
 	var entries: Array[Dictionary] = []
 	var simulation := campaign.sim if not editing else null
 	var furniture: Array = simulation.furniture if simulation != null else Layout.furniture(
 		campaign.state.tables, campaign.state.decor, campaign.layout_options())
+	var groups: Array = simulation.seats if simulation != null else Layout.seat_groups(campaign.state.tables, campaign.layout_options())
+	var mats := {}
+	for group in groups:
+		if group.kind == "tatami":
+			mats[group.cell] = true
+			for seat in group.seats:
+				mats[seat.cell] = true
+	for cell in mats:
+		art.draw_part(self, "mat", _point(Vector2(cell)), scale_factor)
 	for object in furniture:
 		entries.append({"point": _point(Vector2(object.cell)), "kind": object.kind, "decor_id": object.get("decor_id", 0)})
+	entries.append({"point": _point(Vector2(Layout.ENTRY)), "kind": "entry"})
 	for party in (simulation.parties if simulation != null else []):
 		if party.state == Simulation.State.DONE:
 			continue
 		for i in party.members.size():
-			var cell: Vector2 = party.members[i].position
+			var member = party.members[i]
+			var cell: Vector2 = member.position
+			var facing: Vector2i = member.facing
 			var seated: bool = party.state in [Simulation.State.ORDER, Simulation.State.FOOD, Simulation.State.EAT]
 			if seated:
-				cell = Vector2(simulation.seats[party.seat_group].seats[i].cell)
+				var group: Dictionary = simulation.seats[party.seat_group]
+				cell = Vector2(group.seats[i].cell)
+				facing = Vector2i(group.cell) - Vector2i(cell)
+				if facing.y != 0:
+					facing = Vector2i(0, signi(facing.y))
 			var point := _point(cell)
 			if not seated:
 				point.x += (i - (party.members.size() - 1) * 0.5) * 7
@@ -677,17 +717,39 @@ func _draw() -> void:
 			var regular: bool = int(profile.get("loyalty", 0)) >= Campaign.REGULAR_LEVEL
 			entries.append({"point": point, "color": Color("#cba96a") if regular else CUSTOMER_COLORS[party.kind],
 				"detail": "%s　%s" % [profile.get("name", "お客さん"), STATUS[party.state]],
+				"sprite": ShopArt.guest(party.kind, i), "facing": ShopArt.direction(facing),
+				"action": ShopArt.action(member.moving and member.stalled == 0, seated, "", 0, party.intoxication >= 0.60),
+				"offset": i * 0.11,
 				"state": party.state if i == 0 else -1, "bubble": simulation.bubble_text(party) if i == 0 else "", "seated": seated, "role": party.kind, "staff": false})
 	for worker in (simulation.hall + simulation.kitchen if simulation != null else []):
+		var kitchen: bool = not worker.station.is_empty()
+		var task: String = worker.task.get("kind", "cook" if not worker.task.is_empty() and worker.phase == 0 and kitchen else "")
+		var facing: Vector2i = worker.body.facing
+		if task == "cook" and not worker.body.moving:
+			facing = Vector2i.UP
 		entries.append({"point": _point(worker.body.position),
+			"sprite": "kitchen" if kitchen else "hall", "facing": ShopArt.direction(facing),
+			"action": ShopArt.action(worker.body.moving and worker.body.stalled == 0, false, task, worker.phase, false),
+			"offset": entries.size() * 0.13,
 			"color": Color("#be524e") if worker.station.is_empty() else Color("#4a9b83"),
 			"state": -1, "seated": false, "role": 3, "staff": true,
 			"detail": worker.name + ("　ホール" if worker.station.is_empty() else "　厨房") + ("　待機中" if worker.task.is_empty() else "　作業中")})
 	people = entries.filter(func(item: Dictionary) -> bool: return item.has("detail"))
-	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.point.y < b.point.y)
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.point.y < b.point.y or (a.point.y == b.point.y and a.has("kind") and not b.has("kind")))
 	for item in entries:
 		var point: Vector2 = item.point
 		if item.has("kind"):
+			var key: String = "decor%d" % item.decor_id if item.kind == "decor" else item.kind
+			if art.draw_part(self, key, point, scale_factor):
+				if simulation != null and item.kind in ["grill", "prep"] and simulation.active_equipment.get(item.kind, 0) > 0:
+					var vapor: Texture2D = art.textures.get("smoke" if item.kind == "grill" else "steam")
+					if vapor != null:
+						var frame := int(animation_time * 7) % 4
+						draw_texture_rect_region(vapor, Rect2(point - Vector2(7, 42 + frame), Vector2(16, 16)),
+							Rect2(frame * 16, 0, 16, 16))
+				continue
+			if item.kind == "entry":
+				continue
 			var low: bool = item.kind in ["chair", "tatami"]
 			var width := 12 if item.kind in ["chair", "decor"] else 27
 			_block(point, width * scale_factor, width * 0.48 * scale_factor, (7 if low else 20) * scale_factor, FURNITURE_COLORS.get(item.kind, Color("#80685c")) if item.kind != "decor" else [
@@ -705,11 +767,15 @@ func _draw_person(point: Vector2, person: Dictionary) -> void:
 	_diamond(point, 11, 5, Color(0.10, 0.07, 0.08, 0.46))
 	var height := 9 if person.seated else 17
 	var width := 19 if person.role == Simulation.Kind.GROUP else 16
-	draw_rect(Rect2(point + Vector2(-width / 2.0, -height - 2), Vector2(width, height)), person.color)
-	draw_rect(Rect2(point + Vector2(-7, -height - 15), Vector2(14, 14)), Color("#eac19f"))
-	draw_rect(Rect2(point + Vector2(-8, -height - 17), Vector2(16, 5)), Color("#352831"))
-	if person.staff:
-		draw_rect(Rect2(point + Vector2(-2, -height - 1), Vector2(4, height - 1)), Color("#e4d8bf"))
+	var rendered := art.draw_person(self, person.sprite, point, person.facing, person.action, animation_time + person.offset)
+	if rendered:
+		height = 24
+	else:
+		draw_rect(Rect2(point + Vector2(-width / 2.0, -height - 2), Vector2(width, height)), person.color)
+		draw_rect(Rect2(point + Vector2(-7, -height - 15), Vector2(14, 14)), Color("#eac19f"))
+		draw_rect(Rect2(point + Vector2(-8, -height - 17), Vector2(16, 5)), Color("#352831"))
+		if person.staff:
+			draw_rect(Rect2(point + Vector2(-2, -height - 1), Vector2(4, height - 1)), Color("#e4d8bf"))
 	if person.state >= 0:
 		var bubble: String = person.get("bubble", "")
 		if not bubble.is_empty():

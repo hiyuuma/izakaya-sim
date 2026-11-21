@@ -15,7 +15,7 @@ const FIXED_COST := 3500
 const REGULAR_LEVEL := 20
 const REPUTATION_BASELINE := 35.0
 const REPUTATION_RATE := 0.012
-const POST_INTERIM_REPUTATION_RATE := 0.0025
+const POST_INTERIM_REPUTATION_RATE := 0.0020
 
 const LIVE := {
 	2: {"tick": 1120, "id": "drunk"},

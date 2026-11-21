@@ -1,5 +1,7 @@
 extends RefCounted
 
+signal sound(effect: String)
+
 const Layout = preload("res://data/layout.gd")
 const Navigation = preload("res://scripts/navigation.gd")
 const Management = preload("res://data/management.gd")
@@ -271,6 +273,7 @@ func _arrive() -> void:
 	for i in count:
 		party.members.append(Navigation.Walker.new(Layout.ENTRY))
 	parties.append(party)
+	sound.emit("entry")
 	party_counts[party.kind] += 1
 	arrived += count
 
@@ -489,6 +492,7 @@ func _update_hall(worker: Worker) -> void:
 	party.hospitality = maxf(party.hospitality, worker.skill)
 	match worker.task.kind:
 		"guide":
+			sound.emit("greet")
 			_transition(party, State.GUIDED)
 			for i in party.members.size():
 				navigation.go(party.members[i], seats[party.seat_group].seats[i].access)
@@ -498,6 +502,7 @@ func _update_hall(worker: Worker) -> void:
 		"serve":
 			_serve(party, worker.task.order)
 		"cash":
+			sound.emit("cash")
 			party.paid = true
 			revenue += party.tab
 			sales_by_hour[clampi(int((minute - OPEN) / 60.0), 0, 6)] += party.tab
@@ -538,6 +543,7 @@ func _choose_item(party: Party, station: String) -> Dictionary:
 	return options.back()
 
 func _place_order(party: Party) -> void:
+	sound.emit("order")
 	_transition(party, State.FOOD)
 	var order := {"pending": 0, "quality": 0.0, "price": 0, "items": 0, "drinks": 0, "fairness": 0.0, "counts": {}}
 	for i in party.members.size():
@@ -575,6 +581,8 @@ func _update_kitchen(worker: Worker) -> void:
 		worker.remaining -= STEP
 		if worker.remaining > 0.0:
 			return
+		if worker.task.equipment == "grill":
+			sound.emit("cook")
 		_release_equipment(worker)
 		ingredient_cost += roundi(int(worker.task.dish.cost) * int(worker.task.quantity) * (1.0 - discount))
 		worker.phase = 1
@@ -631,6 +639,8 @@ func _apply_pairing(party: Party, counts: Dictionary) -> void:
 				discovered_pairings[dish] = drink
 
 func _serve(party: Party, order: Dictionary) -> void:
+	if order.drinks > 0:
+		sound.emit("toast")
 	if expanded:
 		_apply_pairing(party, order.counts)
 		for dish in menu:

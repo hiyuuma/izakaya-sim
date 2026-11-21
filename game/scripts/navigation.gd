@@ -10,6 +10,7 @@ class Walker:
 	var goal: Vector2i
 	var route: Array[Vector2i] = []
 	var moving := false
+	var facing := Vector2i.RIGHT
 	var retry_in := 0.0
 	var congestion := 0.0
 	var stalled := 0.0
@@ -101,6 +102,9 @@ func advance(walker: Walker, traffic: Dictionary, dt: float, pace: float) -> boo
 		slowed_minutes += dt
 	else:
 		walker.congestion = maxf(0.0, walker.congestion - dt)
+	var direction := Vector2(next) - walker.position
+	if not direction.is_zero_approx():
+		walker.facing = Vector2i(direction.sign())
 	walker.position = walker.position.move_toward(Vector2(next), dt * pace)
 	if walker.position == Vector2(next):
 		walker.cell = next

@@ -125,5 +125,7 @@ func _smoke() -> void:
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
+	game.queue_free()
+	await process_frame
 	print("Phase 3 UI: %s (%d/%d checks)" % ["PASS" if failures == 0 else "FAIL", checks - failures, checks])
 	quit(0 if failures == 0 else 1)
