@@ -1,0 +1,16 @@
+Phase 2 full suite (Linux; writable XDG_DATA_HOME)
+Command: Godot --headless --path game --script res://tests/run_day.gd
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+congestion: slowed=2.625 min reroutes=1 reached=true PASS
+seed=721 PASS sales=104420 cost=31326 arrived=66 departed=66 remaining=0 paid=66 satisfaction=48.52 rounds=32 extra=3 parties=[8, 12, 9] cancelled_at_close=0 max_travel_stop=0.000min moves=672 failures=0 (0.000%) reroutes=55 slowed=579.875min
+seed=20261122 PASS sales=86780 cost=26445 arrived=55 departed=55 remaining=0 paid=54 satisfaction=47.60 rounds=31 extra=3 parties=[14, 7, 8] cancelled_at_close=1 max_travel_stop=0.000min moves=587 failures=0 (0.000%) reroutes=29 slowed=438.750min
+seed=1 PASS sales=84250 cost=28260 arrived=59 departed=59 remaining=0 paid=49 satisfaction=45.88 rounds=31 extra=5 parties=[11, 8, 11] cancelled_at_close=0 max_travel_stop=0.000min moves=608 failures=0 (0.000%) reroutes=43 slowed=486.750min
+seed=2 PASS sales=88410 cost=26523 arrived=58 departed=58 remaining=0 paid=54 satisfaction=48.12 rounds=32 extra=4 parties=[13, 9, 7] cancelled_at_close=0 max_travel_stop=0.000min moves=604 failures=0 (0.000%) reroutes=25 slowed=476.500min
+seed=42 PASS sales=84810 cost=30360 arrived=63 departed=63 remaining=0 paid=52 satisfaction=43.68 rounds=31 extra=5 parties=[11, 12, 6] cancelled_at_close=0 max_travel_stop=0.125min moves=644 failures=0 (0.000%) reroutes=41 slowed=516.500min
+seed=99 PASS sales=93660 cost=29631 arrived=65 departed=65 remaining=0 paid=58 satisfaction=45.02 rounds=33 extra=6 parties=[12, 11, 7] cancelled_at_close=0 max_travel_stop=0.000min moves=653 failures=0 (0.000%) reroutes=56 slowed=515.500min
+seed=31337 PASS sales=71280 cost=28263 arrived=62 departed=62 remaining=0 paid=43 satisfaction=41.94 rounds=30 extra=6 parties=[13, 10, 6] cancelled_at_close=1 max_travel_stop=0.000min moves=610 failures=0 (0.000%) reroutes=56 slowed=512.500min
+seed=727 PASS sales=85320 cost=25596 arrived=55 departed=55 remaining=0 paid=51 satisfaction=48.02 rounds=35 extra=7 parties=[12, 5, 12] cancelled_at_close=0 max_travel_stop=0.125min moves=591 failures=0 (0.000%) reroutes=30 slowed=445.625min
+Phase 2: PASS
+Suite exit code: 0

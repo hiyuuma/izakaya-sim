@@ -2,7 +2,6 @@ extends SceneTree
 
 const Simulation = preload("res://scripts/simulation.gd")
 const Navigation = preload("res://scripts/navigation.gd")
-const Layout = preload("res://data/layout.gd")
 
 func _initialize() -> void:
 	var passed := _check_congestion()
@@ -14,10 +13,11 @@ func _initialize() -> void:
 
 func _check_congestion() -> bool:
 	var nav := Navigation.new()
-	var walker := Navigation.Walker.new(Vector2i(0, 4))
-	var goal := Vector2i(6, 4)
+	# Row 1 offers a clear bypass when the walker replans at (2, 0).
+	var walker := Navigation.Walker.new(Vector2i(0, 0))
+	var goal := Vector2i(6, 0)
 	nav.go(walker, goal)
-	var traffic := {Vector2i(1, 4): 2, Vector2i(2, 4): 2, Vector2i(3, 4): 2}
+	var traffic := {Vector2i(1, 0): 2, Vector2i(2, 0): 2, Vector2i(3, 0): 2}
 	for tick in 120:
 		nav.advance(walker, traffic, Simulation.STEP, 2.0)
 		if not walker.moving:
