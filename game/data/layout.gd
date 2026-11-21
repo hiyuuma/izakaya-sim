@@ -19,31 +19,54 @@ const EQUIPMENT := {
 	"drinks": {"cell": Vector2i(12, 1), "access": Vector2i(12, 2), "capacity": 1},
 }
 
-static func furniture(tables: Array = TABLES, decor: Vector2i = Vector2i(-1, -1)) -> Array[Dictionary]:
+static func equipment(expanded: bool, shared_prep: bool = false) -> Dictionary:
+	var result := EQUIPMENT.duplicate(true)
+	if expanded:
+		result["prep"] = {"cell": Vector2i(10, 0), "access": Vector2i(10, 1), "capacity": 1} if not shared_prep else {"access": PICKUP, "capacity": 1}
+	return result
+
+static func furniture(tables: Array = TABLES, decor: Vector2i = Vector2i(-1, -1), options: Dictionary = {}) -> Array[Dictionary]:
 	var objects: Array[Dictionary] = [{"cell": REGISTER, "kind": "register"}]
-	for cell in COUNTER:
+	for cell in options.get("counters", COUNTER):
 		objects.append({"cell": cell, "kind": "counter"})
 	for cell in tables:
-		objects.append({"cell": cell, "kind": "tatami" if tables.size() > 3 and cell == tables[3] else "table"})
-	for station in EQUIPMENT:
-		objects.append({"cell": EQUIPMENT[station].cell, "kind": station})
+		objects.append({"cell": cell, "kind": "tatami" if options.is_empty() and tables.size() > 3 and cell == tables[3] else "table"})
+	for item in options.get("tatamis", []):
+		objects.append({"cell": item.cell, "kind": "tatami"})
+	var stations := equipment(not options.is_empty(), options.get("shared_prep", false))
+	for station in stations:
+		if stations[station].has("cell"):
+			objects.append({"cell": stations[station].cell, "kind": station})
+	for item in options.get("decorations", []):
+		objects.append({"cell": item.cell, "kind": "decor", "decor_id": item.id})
 	if decor.x >= 0:
 		objects.append({"cell": decor, "kind": "decor"})
-	for group in seat_groups(tables):
+	for group in seat_groups(tables, options):
 		for seat in group.seats:
 			objects.append({"cell": seat.cell, "kind": "chair"})
 	return objects
 
-static func seat_groups(tables: Array = TABLES) -> Array[Dictionary]:
+static func seat_groups(tables: Array = TABLES, options: Dictionary = {}) -> Array[Dictionary]:
 	var groups: Array[Dictionary] = []
-	for cell in COUNTER:
-		groups.append({"owner": -1, "seats": [
+	for cell in options.get("counters", COUNTER):
+		groups.append({"owner": -1, "kind": "counter", "cell": cell, "seats": [
 			{"cell": cell + Vector2i.DOWN, "access": cell + Vector2i(0, 2)}]})
 	for cell in tables:
 		var seats: Array[Dictionary] = []
 		for i in CHAIR_OFFSETS.size():
 			seats.append({"cell": cell + CHAIR_OFFSETS[i], "access": cell + SERVICE_OFFSETS[i]})
-		groups.append({"owner": -1, "seats": seats})
+		groups.append({"owner": -1, "kind": "table", "cell": cell, "seats": seats})
+	for item in options.get("tatamis", []):
+		var cell: Vector2i = item.cell
+		var seats: Array[Dictionary] = []
+		if item.get("legacy", false):
+			for i in CHAIR_OFFSETS.size():
+				seats.append({"cell": cell + CHAIR_OFFSETS[i], "access": cell + SERVICE_OFFSETS[i]})
+		else:
+			for offset in range(1, 5):
+				var cushion := cell + Vector2i(0, offset)
+				seats.append({"cell": cushion, "access": cushion + Vector2i.RIGHT})
+		groups.append({"owner": -1, "kind": "tatami", "cell": cell, "seats": seats})
 	return groups
 
 static func project(cell: Vector2) -> Vector2:

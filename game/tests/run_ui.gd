@@ -87,8 +87,28 @@ func _smoke() -> void:
 				break
 		_check(game.campaign.state.day == day and game.campaign.state.stage == "settlement",
 			"settlement screen for day %d" % day)
-	_press("7日間の総括を見る")
-	_check(game.campaign.state.stage == "complete", "completion screen")
+	_press("7日間の中間報告を見る")
+	_check(game.campaign.state.stage == "interim", "interim screen")
+	_press("8日目の開店準備へ")
+	_check(game.campaign.state.day == 8 and game.campaign.state.stage == "management", "continue after interim")
+	_press("開発")
+	_press("試作する")
+	_check(game.campaign.state.trials.get(0, {}).get("name") == "手羽の炭火焼き", "trial from management")
+	_press("採用・育成")
+	var candidate: Dictionary = game.campaign.jobs()[0]
+	_press("採用 ¥%d" % candidate.fee)
+	_check(game.campaign.state.staff.size() == 5, "hiring from staff tab")
+	_press("図鑑")
+	_check(game.open_tab == "図鑑" and not game.campaign.state.pairings.is_empty(), "collection tab")
+	game.campaign.state.day = game.campaign.DAYS
+	_press("営業を始める")
+	for i in 3800:
+		if game.campaign.state.stage != "service":
+			break
+		game.campaign.step()
+	game._render()
+	_press("月次精算を見る")
+	_check(game.campaign.state.stage == "complete" and game.campaign.state.month.rent == game.campaign.RENT, "monthly settlement screen")
 	await process_frame
 	var folder: String = game.campaign.store.folder
 	for file in DirAccess.get_files_at(folder):

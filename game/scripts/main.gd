@@ -3,6 +3,7 @@ extends Node2D
 const Layout = preload("res://data/layout.gd")
 const Simulation = preload("res://scripts/simulation.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const Management = preload("res://data/management.gd")
 const Events = preload("res://data/events.gd")
 const CAPTURE = preload("res://scripts/capture.gd")
 const ORIGIN := Vector2(426, 140)
@@ -27,6 +28,12 @@ var paused := false
 var accumulator := 0.0
 var open_tab := "メニュー"
 var selected := -2
+var furniture_kind := ""
+var furniture_id := 0
+var ingredient := 0
+var method := 0
+var scroll: ScrollContainer
+var scroll_offset := 0
 var valid_cells := {}
 var people: Array[Dictionary] = []
 var capture_mode := false
@@ -74,6 +81,9 @@ func _render() -> void:
 	for child in ui.get_children():
 		ui.remove_child(child)
 		child.queue_free()
+	if scroll != null and is_instance_valid(scroll):
+		scroll_offset = scroll.scroll_vertical
+	scroll = null
 	hud = null
 	status = null
 	if on_title:
@@ -83,7 +93,8 @@ func _render() -> void:
 			"management": _management()
 			"service": _service()
 			"settlement": _settlement()
-			"complete": _complete()
+			"interim": _summary()
+			"complete", "bankrupt": _summary()
 		if campaign.pending != "":
 			for child in ui.find_children("*", "BaseButton", true, false):
 				child.focus_mode = Control.FOCUS_NONE
@@ -156,7 +167,7 @@ func _scroll(parent: VBoxContainer, height: int) -> VBoxContainer:
 func _title() -> void:
 	var box := _panel(Rect2(285, 101, 510, 415))
 	_label(box, "居酒屋ほろよい堂", 37)
-	_label(box, "7営業日で店の評判を星2に上げる", 18)
+	_label(box, "30営業日で店の評判を星3に上げる", 18)
 	_button(box, "新しく始める", func() -> void:
 		campaign = Campaign.new(campaign.store)
 		_enter_game())
@@ -173,6 +184,9 @@ func _enter_game() -> void:
 	paused = false
 	accumulator = 0.0
 	selected = -2
+	furniture_kind = ""
+	if scroll != null:
+		scroll.scroll_vertical = 0
 	_render()
 
 func _save_controls(box: Control) -> void:
@@ -190,26 +204,37 @@ func _manual_save(slot: int) -> void:
 		status.text = "保存できませんでした（エラー %d）。" % campaign.save_error
 
 func _day_heading() -> String:
-	return "%d / 7 日目    資金 ¥%d    評判 ★%.2f" % [campaign.state.day, campaign.state.funds, campaign.state.stars]
+	return "%d / %d 日目    資金 ¥%d    評判 ★%.2f" % [campaign.state.day, Campaign.DAYS, campaign.state.funds, campaign.state.stars]
 
 func _message(box: Control) -> void:
 	status = _label(box, "", 14, true)
 	status.text = "オートセーブに失敗しました。" if campaign.save_error != OK else campaign.state.notice
+	if campaign.state.funds < 0 and campaign.state.stage in ["management", "settlement", "interim"] and "マイナス" not in status.text:
+		status.text = ("資金がマイナスです。営業を続けて立て直せます。" if status.text.is_empty()
+			else status.text + "\n資金がマイナスです。営業を続けて立て直せます。")
 
 func _management() -> void:
 	var head := _fixed_box(Vector2(32, 25))
 	_label(head, "開店準備", 28)
 	_label(head, _day_heading(), 18)
-	_label(head, "次の解放  座敷席（評判 ★2.00）" if not campaign.state.tatami else "座敷席を配置できます", 14)
+	_label(head, _next_unlock(), 14)
 	var box := _panel(Rect2(652, 20, 408, 596))
 	var tabs := _row(box)
-	for title in ["メニュー", "配置", "常連名鑑"]:
+	for title in ["メニュー", "開発", "採用・育成", "配置"]:
 		_button(tabs, title, _change_tab.bind(title), title != open_tab)
-	var body := _scroll(box, 375)
+	tabs = _row(box)
+	for title in ["図鑑", "常連名鑑"]:
+		_button(tabs, title, _change_tab.bind(title), title != open_tab)
+	var body := _scroll(box, 330)
+	scroll = body.get_parent()
+	scroll.set_deferred("scroll_vertical", scroll_offset)
 	match open_tab:
 		"メニュー": _menu_tab(body)
 		"配置": _placement_tab(body)
 		"常連名鑑": _regular_tab(body)
+		"開発": _development_tab(body)
+		"採用・育成": _staff_tab(body)
+		"図鑑": _collection_tab(body)
 	_button(box, "営業を始める", func() -> void:
 		campaign.open_shop()
 		accumulator = 0.0
@@ -218,13 +243,31 @@ func _management() -> void:
 	_save_controls(box)
 	_message(box)
 
+func _next_unlock() -> String:
+	if not campaign.state.tatami:
+		return "次の解放　座敷席まで ★%.2f" % (2.0 - campaign.state.stars)
+	var sales := campaign.total_sales()
+	for station in Management.UPGRADES:
+		var spec: Array = Management.UPGRADES[station]
+		if campaign.state.stars < spec[2] or sales < spec[3]:
+			return "%s Lv2まで　評判 ★%.2f・売上 ¥%d" % [
+				spec[0], maxf(0, spec[2] - campaign.state.stars), maxi(0, spec[3] - sales)]
+	for id in Management.DECOR.size():
+		var spec: Array = Management.DECOR[id]
+		if not campaign.furniture_unlocked("decor", id):
+			return "%sの解放まで ★%.2f" % [spec[0], spec[3] - campaign.state.stars]
+	return "30日目の目標　評判 ★3.00"
+
 func _change_tab(tab: String) -> void:
 	open_tab = tab
 	selected = -2
+	furniture_kind = ""
+	if scroll != null:
+		scroll.scroll_vertical = 0
 	_render()
 
 func _menu_tab(body: VBoxContainer) -> void:
-	_label(body, "提供中 %d / 20品" % campaign.state.prices.size(), 19)
+	_label(body, "提供中 %d / 40品" % campaign.state.prices.size(), 19)
 	for index in campaign.catalog.size():
 		var item: Dictionary = campaign.catalog[index]
 		if campaign.state.prices.has(index):
@@ -237,7 +280,7 @@ func _menu_tab(body: VBoxContainer) -> void:
 			spin.get_line_edit().text_submitted.connect(func(_entered: String) -> void: spin.apply())
 			spin.value_changed.connect(func(value: float) -> void: campaign.set_price(index, int(value)))
 			body.add_child(spin)
-		else:
+		elif not item.has("trial"):
 			_button(body, "%s　★%.1f / ¥%d" % [item.name, item.stars, item.fee],
 				_purchase.bind(index), campaign.can_purchase(index))
 
@@ -245,27 +288,132 @@ func _purchase(index: int) -> void:
 	if campaign.purchase(index):
 		_render()
 
+func _development_tab(body: VBoxContainer) -> void:
+	_label(body, "試作 ¥%d／1日1回" % Management.TRIAL_COST, 20)
+	var row := _row(body)
+	for spec in [[Management.INGREDIENTS, ingredient], [Management.METHODS, method]]:
+		var picker := OptionButton.new()
+		for entry in spec[0]:
+			picker.add_item(entry)
+		picker.select(spec[1])
+		row.add_child(picker)
+		if spec[0] == Management.INGREDIENTS:
+			picker.item_selected.connect(func(index: int) -> void:
+				ingredient = index
+				_render())
+		else:
+			picker.item_selected.connect(func(index: int) -> void:
+				method = index
+				_render())
+	var key := ingredient * Management.METHODS.size() + method
+	if campaign.state.trials.has(key):
+		_label(body, campaign.state.trials[key].text, 16, true)
+	else:
+		if campaign.state.trial_day == campaign.state.day:
+			_label(body, "本日の試作は終了しました。", 15)
+		_button(body, "試作する", func() -> void:
+			campaign.trial(ingredient, method)
+			_render(), campaign.state.trial_day != campaign.state.day and campaign.state.funds >= Management.TRIAL_COST)
+
+func _worker_label(worker: Dictionary) -> String:
+	var role: String = "ホール" if worker.role == "hall" else "厨房・" + Management.UPGRADES[worker.station][0]
+	return "%s　%s　時給 ¥%d
+%s %d　移動 %.1f　体力 %d" % [
+		worker.name, role, worker.wage, "接客" if worker.role == "hall" else "調理",
+		roundi(minf(0.99, worker.skill + int(worker.xp) * 0.003) * 100),
+		worker.speed, roundi(worker.stamina * 100)]
+
+func _staff_tab(body: VBoxContainer) -> void:
+	var staff: Array = campaign.state.staff
+	_label(body, "在籍 %d / %d名　研修 ¥%d／人" % [staff.size(), Management.STAFF_LIMIT, Management.TRAINING_COST], 19)
+	_label(body, "ホールと厨房にそれぞれ1名以上必要です。", 14, true)
+	var jobs := campaign.jobs()
+	_label(body, "本日の求人（%d名）" % jobs.size(), 18)
+	for candidate in jobs:
+		_label(body, _worker_label(candidate), 15, true)
+		_button(body, "採用 ¥%d" % candidate.fee, _manage.bind(campaign.hire.bind(candidate.id)),
+			staff.size() < Management.STAFF_LIMIT and campaign.state.funds >= candidate.fee)
+	_label(body, "在籍スタッフ", 18)
+	for worker in staff:
+		_label(body, _worker_label(worker) + "
+経験値 %d" % worker.xp, 15, true)
+		var row := _row(body)
+		var peers := staff.filter(func(person: Dictionary) -> bool: return person.role == worker.role)
+		_button(row, "研修", _manage.bind(campaign.train.bind(worker.id)),
+			campaign.state.funds >= Management.TRAINING_COST and worker.get("trained_day", 0) != campaign.state.day)
+		_button(row, "解雇", _manage.bind(campaign.dismiss.bind(worker.id)), peers.size() > 1)
+
+func _manage(action: Callable) -> void:
+	if action.call():
+		_render()
+
+func _collection_tab(body: VBoxContainer) -> void:
+	_label(body, "相性 %d / %d組" % [campaign.state.pairings.size(), Management.PAIRINGS.size()], 18)
+	if campaign.state.pairings.is_empty():
+		_label(body, "料理とお酒を一緒に出すと、相性が見つかることがあります。", 15, true)
+	for dish in campaign.state.pairings:
+		_label(body, "%s × %s" % [dish, campaign.state.pairings[dish]], 15, true)
+	_label(body, "メニュー %d / 40品" % campaign.state.prices.size(), 18)
+	for dish in campaign.active_menu():
+		_label(body, dish.name + ("（開発）" if dish.has("trial") else ""), 15)
+	_label(body, "試作の記録", 18)
+	for key in campaign.state.trials:
+		_label(body, "%s × %s
+%s" % [Management.INGREDIENTS[int(key) / Management.METHODS.size()],
+			Management.METHODS[int(key) % Management.METHODS.size()], campaign.state.trials[key].text], 15, true)
+
 func _placement_tab(body: VBoxContainer) -> void:
 	_label(body, "家具を選び、緑のマスをクリックして配置します。", 15, true)
-	for index in campaign.state.tables.size():
-		_button(body, ("テーブル %d" % (index + 1)) if index < 3 else "座敷席", _select.bind(index), selected != index)
-	_button(body, "観葉植物", _select.bind(-1), selected != -1)
-	if campaign.state.tables.size() == 3:
-		_button(body, "座敷席を置く" if campaign.state.tatami else "座敷席は評判 ★2.00 で解放",
-			_select.bind(3), campaign.state.tatami and selected != 3)
+	if selected >= -1 and valid_cells.is_empty():
+		_label(body, "配置できる場所がありません。先に周りの家具を移動または撤去してください。", 15, true)
 	var row := _row(body)
 	_button(row, "取り消し", _history.bind(true), not campaign.undo_stack.is_empty())
 	_button(row, "やり直し", _history.bind(false), not campaign.redo_stack.is_empty())
+	_button(body, "観葉植物", _select.bind("", -1), furniture_kind != "" or selected != -1)
+	_label(body, "家具の購入", 18)
+	for kind in Management.SEATS:
+		var spec: Array = Management.SEATS[kind]
+		_furniture_offer(body, kind, 0, spec[0], "¥%d　★%.1f" % [spec[1], spec[2]])
+	for id in Management.DECOR.size():
+		var spec: Array = Management.DECOR[id]
+		_furniture_offer(body, "decor", id, spec[0], "¥%d　雰囲気 +%d　★%.1f" % [spec[1], spec[2], spec[3]])
+	_label(body, "厨房設備", 18)
+	for station in Management.UPGRADES:
+		var spec: Array = Management.UPGRADES[station]
+		var installed: bool = campaign.state.equipment.has(station)
+		_button(body, "%s Lv2　%s" % [spec[0], "設置済み" if installed else "¥%d" % spec[1]],
+			_manage.bind(campaign.upgrade.bind(station)), campaign.can_upgrade(station))
+		if not installed:
+			_label(body, "条件　評判 ★%.1f・累計売上 ¥%d" % [spec[2], spec[3]], 14)
+	_label(body, "設置済みの家具", 18)
+	for kind in ["counter", "table", "tatami", "decor"]:
+		var key: String = {"counter": "counters", "table": "tables", "tatami": "tatamis", "decor": "decorations"}[kind]
+		var items: Array = campaign.state[key]
+		for index in items.size():
+			var name: String = Management.DECOR[items[index].id][0] if kind == "decor" else Management.SEATS[kind][0]
+			var controls := _row(body)
+			_button(controls, "%s %dを移動" % [name, index + 1], _select.bind(kind, index))
+			_button(controls, "撤去", _remove_furniture.bind(kind, index),
+				kind == "decor" or campaign.state.counters.size() + campaign.state.tables.size() + campaign.state.tatamis.size() > 1)
 
-func _select(index: int) -> void:
+func _furniture_offer(body: Control, kind: String, id: int, name: String, details: String) -> void:
+	_button(body, "%sを購入　%s" % [name, details], _select.bind(kind, -1, id),
+		campaign.furniture_unlocked(kind, id) and campaign.state.funds >= campaign.furniture_cost(kind, id))
+
+func _remove_furniture(kind: String, index: int) -> void:
+	if campaign.remove_furniture(kind, index):
+		_select("", -2)
+
+func _select(kind: String, index: int, id: int = 0) -> void:
+	furniture_kind = kind
 	selected = index
+	furniture_id = id
 	_valid_cells()
 	_render()
 
 func _history(undo: bool) -> void:
 	campaign.restore_placement(undo)
-	_valid_cells()
-	_render()
+	_select("", -2)
 
 func _valid_cells() -> void:
 	valid_cells.clear()
@@ -274,18 +422,22 @@ func _valid_cells() -> void:
 	for y in Layout.SIZE.y:
 		for x in Layout.SIZE.x:
 			var cell := Vector2i(x, y)
-			if campaign.can_place(selected, cell):
+			var valid := campaign.can_place(selected, cell) if furniture_kind.is_empty() else campaign.can_edit_furniture(furniture_kind, selected, cell, furniture_id)
+			if valid:
 				valid_cells[cell] = true
 
 func _regular_tab(body: VBoxContainer) -> void:
 	_label(body, "来店したお客さん", 20)
+	var groups := Layout.seat_groups(campaign.state.tables, campaign.layout_options())
+	var weekdays := ["月", "火", "水", "木", "金", "土", "日"]
 	for profile in campaign.state.profiles:
 		if profile.visits == 0:
 			continue
-		var seat: int = profile.seat
-		var preferred := "カウンター %d" % (seat + 1) if seat < 6 else ("座敷席" if seat == 9 else "テーブル %d" % (seat - 5))
+		var seat := groups.find_custom(func(group: Dictionary) -> bool: return group.cell == profile.get("seat_cell") and group.kind == profile.get("seat_kind"))
+		var preferred: String = Management.SEATS[groups[seat].kind][0] if seat >= 0 else "未定"
 		_label(body, "%s　%s" % [profile.name, "常連" if profile.loyalty >= Campaign.REGULAR_LEVEL else "顔なじみ"], 19)
 		_label(body, "%d回来店　常連度 %d / 100　%s\n好物　%s" % [profile.visits, profile.loyalty, preferred, profile.favorite], 15)
+		_label(body, "%s曜・%d時ごろによく来店" % [weekdays[profile.weekday], profile.hour], 14)
 	if campaign.state.day == 1:
 		_label(body, "営業後に来店したお客さんの好みを確認できます。", 15, true)
 
@@ -341,9 +493,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		var relative: Vector2 = (event.position - PLACEMENT_OFFSET) / PLACEMENT_SCALE - ORIGIN
 		var cell := Vector2i(roundi(relative.y / 32.0 + relative.x / 64.0),
 			roundi(relative.y / 32.0 - relative.x / 64.0))
-		if campaign.move(selected, cell):
-			_valid_cells()
-			_render()
+		var changed := campaign.move(selected, cell) if furniture_kind.is_empty() else campaign.edit_furniture(furniture_kind, selected, cell, furniture_id)
+		if changed:
+			if furniture_kind != "" and selected == -1:
+				_select("", -2)
+			else:
+				_valid_cells()
+				_render()
 	elif campaign.state.stage == "service":
 		for person in people:
 			if (person.point - Vector2(0, 17)).distance_to(event.position) < 20:
@@ -364,7 +520,7 @@ func _event_dialog() -> void:
 	_label(box, description, 17, true)
 	for index in data.choices.size():
 		var effect: Dictionary = data.choices[index]
-		_button(box, effect.label, _choose.bind(index), campaign.state.funds >= int(effect.get("fee", 0)))
+		_button(box, effect.label, _choose.bind(index), int(effect.get("fee", 0)) == 0 or campaign.state.funds >= int(effect.get("fee", 0)))
 
 func _choose(index: int) -> void:
 	campaign.choose(index)
@@ -375,6 +531,8 @@ func _settlement() -> void:
 	_label(box, "%d日目の閉店精算" % campaign.state.day, 30)
 	_label(box, _day_heading(), 18)
 	var report: Dictionary = campaign.state.history.back()
+	if campaign.state.day == Campaign.DAYS:
+		_label(box, "表示中の残高には今月の家賃 ¥%d を反映済みです。" % Campaign.RENT, 14)
 	var row := _row(box)
 	row.add_theme_constant_override("separation", 65)
 	var finance := VBoxContainer.new()
@@ -401,34 +559,43 @@ func _settlement() -> void:
 	for result in report.events:
 		_label(box, result, 15, true)
 	_message(box)
-	_button(box, "7日間の総括を見る" if campaign.state.day == 7 else "翌日の開店準備へ", func() -> void:
-		campaign.leave_settlement()
+	var next := "翌日の開店準備へ"
+	if campaign.state.day == Campaign.INTERIM_DAY:
+		next = "7日間の中間報告を見る"
+	elif campaign.state.day == Campaign.DAYS:
+		next = "月次精算を見る"
+	_button(box, next, func() -> void:
+		if campaign.state.day == Campaign.INTERIM_DAY:
+			campaign.show_interim()
+		else:
+			campaign.leave_settlement()
 		_render())
 	_save_controls(box)
 
-func _complete() -> void:
+func _summary() -> void:
 	var box := _panel(Rect2(105, 37, 870, 560))
-	_label(box, "7営業日の総括", 34)
-	_label(box, "最終資金 ¥%d    最終評判 ★%.2f%s" % [campaign.state.funds, campaign.state.stars,
-		"    座敷席を解放" if campaign.state.tatami else ""], 21)
-	var sales := 0
+	var interim: bool = campaign.state.stage == "interim"
+	var bankrupt: bool = campaign.state.stage == "bankrupt"
+	var month: Dictionary = campaign.state.month
+	var heading := "7営業日の中間報告" if interim else ("閉店" if bankrupt else "30営業日の総括・月次精算")
+	_label(box, heading, 32)
+	_label(box, _day_heading(), 20)
+	if not month.is_empty():
+		_label(box, "家賃 ¥%d　経営費 ¥%d　月間収支 ¥%d" % [month.rent, month.management, month.net], 18)
+	var details := _scroll(box, 300)
 	var net := 0
 	var guests := 0
-	var day := 0
-	for record in campaign.state.history:
-		day += 1
-		sales += record.sales
+	for index in campaign.state.history.size():
+		var record: Dictionary = campaign.state.history[index]
 		net += record.net
 		guests += record.arrived
-		_label(box, "%d日目    売上 ¥%d    純益 ¥%d    客数 %d人    評判 ★%.2f" % [
-			day, record.sales, record.net, record.arrived, record.stars])
-	_label(box, "累計売上 ¥%d    営業純益 ¥%d    来店 %d人" % [sales, net, guests], 19)
-	var names := []
-	for profile in campaign.state.profiles:
-		if profile.loyalty >= Campaign.REGULAR_LEVEL:
-			names.append(profile.name)
-	_label(box, "常連 %d人    メニュー費・仕入れ手付金 ¥%d    提供メニュー %d品" % [
-		names.size(), campaign.state.management_cost, campaign.state.prices.size()])
+		_label(details, "%d日目　売上 ¥%d　純益 ¥%d　客数 %d人　評判 ★%.2f" % [
+			index + 1, record.sales, record.net, record.arrived, record.stars])
+	_label(box, "累計売上 ¥%d　営業純益 ¥%d　来店 %d人" % [campaign.total_sales(), net, guests], 18)
+	if interim:
+		_button(box, "8日目の開店準備へ", func() -> void:
+			campaign.leave_settlement()
+			_render())
 	_save_controls(box)
 	_message(box)
 
@@ -451,7 +618,7 @@ func _block(center: Vector2, width: float, depth: float, height: float, color: C
 	_diamond(top, width, depth, color)
 
 func _draw() -> void:
-	if on_title or campaign.state.stage in ["settlement", "complete"]:
+	if on_title or campaign.state.stage in ["settlement", "interim", "complete", "bankrupt"]:
 		return
 	var editing := _editing()
 	var scale_factor := PLACEMENT_SCALE if editing else 1.0
@@ -471,9 +638,11 @@ func _draw() -> void:
 	_diamond(_point(Vector2(Layout.PICKUP)), 27 * scale_factor, 12 * scale_factor, Color("#7b8e69"))
 
 	var entries: Array[Dictionary] = []
-	var simulation := campaign.sim
-	for object in Layout.furniture(campaign.state.tables, campaign.state.decor):
-		entries.append({"point": _point(Vector2(object.cell)), "kind": object.kind})
+	var simulation := campaign.sim if not editing else null
+	var furniture: Array = simulation.furniture if simulation != null else Layout.furniture(
+		campaign.state.tables, campaign.state.decor, campaign.layout_options())
+	for object in furniture:
+		entries.append({"point": _point(Vector2(object.cell)), "kind": object.kind, "decor_id": object.get("decor_id", 0)})
 	for party in (simulation.parties if simulation != null else []):
 		if party.state == Simulation.State.DONE:
 			continue
@@ -491,12 +660,12 @@ func _draw() -> void:
 			var regular: bool = int(profile.get("loyalty", 0)) >= Campaign.REGULAR_LEVEL
 			entries.append({"point": point, "color": Color("#cba96a") if regular else CUSTOMER_COLORS[party.kind],
 				"detail": "%s　%s" % [profile.get("name", "お客さん"), STATUS[party.state]],
-				"state": party.state if i == 0 else -1, "seated": seated, "role": party.kind})
+				"state": party.state if i == 0 else -1, "bubble": party.pairing if party.state == Simulation.State.EAT and party.age < 5 else "", "seated": seated, "role": party.kind})
 	for worker in (simulation.hall + simulation.kitchen if simulation != null else []):
 		entries.append({"point": _point(worker.body.position),
 			"color": Color("#be524e") if worker.station.is_empty() else Color("#4a9b83"),
 			"state": -1, "seated": false, "role": 3,
-			"detail": ("ホール" if worker.station.is_empty() else "厨房") + ("　待機中" if worker.task.is_empty() else "　作業中")})
+			"detail": worker.name + ("　ホール" if worker.station.is_empty() else "　厨房") + ("　待機中" if worker.task.is_empty() else "　作業中")})
 	people = entries.filter(func(item: Dictionary) -> bool: return item.has("detail"))
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.point.y < b.point.y)
 	for item in entries:
@@ -504,7 +673,9 @@ func _draw() -> void:
 		if item.has("kind"):
 			var low: bool = item.kind in ["chair", "tatami"]
 			var width := 12 if item.kind in ["chair", "decor"] else 27
-			_block(point, width * scale_factor, width * 0.48 * scale_factor, (7 if low else 20) * scale_factor, FURNITURE_COLORS[item.kind])
+			_block(point, width * scale_factor, width * 0.48 * scale_factor, (7 if low else 20) * scale_factor, FURNITURE_COLORS.get(item.kind, Color("#80685c")) if item.kind != "decor" else [
+				Color("#6c915e"), Color("#c68146"), Color("#8b5275"), Color("#c3a574"),
+				Color("#916844"), Color("#5b9da1")][item.decor_id])
 		else:
 			_draw_person(point, item)
 	var font := japanese_font
@@ -523,5 +694,11 @@ func _draw_person(point: Vector2, person: Dictionary) -> void:
 	if person.role == 3:
 		draw_rect(Rect2(point + Vector2(-2, -height - 1), Vector2(4, height - 1)), Color("#e4d8bf"))
 	if person.state >= 0:
+		var bubble: String = person.get("bubble", "")
+		if not bubble.is_empty():
+			var extent := japanese_font.get_string_size(bubble, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+			var origin := point + Vector2(-extent.x / 2, -height - 40)
+			draw_rect(Rect2(origin - Vector2(4, 2), extent + Vector2(8, 4)), Color("#3d2927"))
+			draw_string(japanese_font, origin + Vector2(0, 11), bubble, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#fff1ce"))
 		draw_string(japanese_font, point + Vector2(-13, -height - 20), STATUS[person.state],
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fff1ce"))

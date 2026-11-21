@@ -103,9 +103,12 @@ func _run_week() -> void:
 		var resumed := Campaign.new(saves)
 		_check(resumed.load_slot(0) and resumed.state == game.state and resumed.pending == game.pending, "day %d settlement round-trip" % day)
 		game = resumed
+		if day == 7:
+			game.show_interim()
+			_check(game.state.stage == "interim" and game.state.history.size() == 7, "seven-day interim report")
 		game.leave_settlement()
 	_check(applied.size() == 5, "all five scheduled events")
-	_check(game.state.day == 7 and game.state.stage == "complete" and game.state.history.size() == 7, "seven-day completion")
+	_check(game.state.day == 8 and game.state.stage == "management" and game.state.history.size() == 7, "continue past the seven-day report")
 	_check(game.state.stars >= 2.0 and game.state.tatami, "star 2 and tatami unlock")
 	_check(purchased == 10, "all ten new dishes available to purchase")
 	var regulars := 0
@@ -135,7 +138,8 @@ func _check_choices() -> void:
 				"booking": game.state.stage = "settlement"
 				"sale": pass
 				_:
-					game.state.profiles[0].loyalty = 25
+					for profile in game.state.profiles:
+						profile.loyalty = 25
 					game.open_shop()
 					for i in 420:
 						if game._birthday_guest() >= 0:
