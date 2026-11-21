@@ -1,0 +1,48 @@
+extends RefCounted
+
+const SIZE := Vector2i(14, 10)
+const TILE := Vector2(64, 32)
+const ENTRY := Vector2i(12, 9)
+const REGISTER := Vector2i(13, 7)
+const PAY := Vector2i(12, 7)
+const CASHIER := Vector2i(13, 8)
+const PICKUP := Vector2i(10, 2)
+const ENTRY_QUEUE := [Vector2i(11, 9), Vector2i(10, 9), Vector2i(9, 9), Vector2i(8, 9)]
+const PAY_QUEUE := [PAY, Vector2i(12, 8), Vector2i(11, 8), Vector2i(10, 8)]
+const COUNTER := [Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2),
+	Vector2i(5, 2), Vector2i(6, 2), Vector2i(7, 2)]
+const TABLES := [Vector2i(3, 6), Vector2i(7, 6), Vector2i(10, 6)]
+const CHAIR_OFFSETS := [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, 0)]
+const SERVICE_OFFSETS := [Vector2i(0, -2), Vector2i(-1, -1), Vector2i(0, 2), Vector2i(1, -1)]
+const EQUIPMENT := {
+	"grill": {"cell": Vector2i(9, 1), "access": Vector2i(9, 2), "capacity": 1},
+	"drinks": {"cell": Vector2i(12, 1), "access": Vector2i(12, 2), "capacity": 1},
+}
+
+static func furniture() -> Array[Dictionary]:
+	var objects: Array[Dictionary] = [{"cell": REGISTER, "kind": "register"}]
+	for cell in COUNTER:
+		objects.append({"cell": cell, "kind": "counter"})
+	for cell in TABLES:
+		objects.append({"cell": cell, "kind": "table"})
+	for station in EQUIPMENT:
+		objects.append({"cell": EQUIPMENT[station].cell, "kind": station})
+	for group in seat_groups():
+		for seat in group.seats:
+			objects.append({"cell": seat.cell, "kind": "chair"})
+	return objects
+
+static func seat_groups() -> Array[Dictionary]:
+	var groups: Array[Dictionary] = []
+	for cell in COUNTER:
+		groups.append({"owner": -1, "seats": [
+			{"cell": cell + Vector2i.DOWN, "access": cell + Vector2i(0, 2)}]})
+	for cell in TABLES:
+		var seats: Array[Dictionary] = []
+		for i in CHAIR_OFFSETS.size():
+			seats.append({"cell": cell + CHAIR_OFFSETS[i], "access": cell + SERVICE_OFFSETS[i]})
+		groups.append({"owner": -1, "seats": seats})
+	return groups
+
+static func project(cell: Vector2) -> Vector2:
+	return Vector2((cell.x - cell.y) * TILE.x, (cell.x + cell.y) * TILE.y) * 0.5

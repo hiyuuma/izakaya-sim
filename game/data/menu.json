@@ -1,0 +1,12 @@
+[
+  {"name":"焼き鳥盛り","price":980,"cost":294,"minutes":4,"station":"grill","quality":76,"affinity":[6,5,3]},
+  {"name":"つくね","price":720,"cost":216,"minutes":3,"station":"grill","quality":73,"affinity":[5,3,5]},
+  {"name":"豚バラ串","price":820,"cost":246,"minutes":4,"station":"grill","quality":74,"affinity":[5,5,2]},
+  {"name":"焼き野菜","price":700,"cost":210,"minutes":3,"station":"grill","quality":77,"affinity":[2,3,6]},
+  {"name":"炙りしめ鯖","price":1100,"cost":330,"minutes":5,"station":"grill","quality":82,"affinity":[3,5,6]},
+  {"name":"焼きおにぎり","price":640,"cost":192,"minutes":3,"station":"grill","quality":75,"affinity":[4,5,4]},
+  {"name":"生ビール","price":680,"cost":204,"minutes":1,"station":"drinks","quality":78,"affinity":[7,6,3]},
+  {"name":"ハイボール","price":650,"cost":195,"minutes":1.2,"station":"drinks","quality":76,"affinity":[5,6,3]},
+  {"name":"日本酒","price":850,"cost":255,"minutes":1,"station":"drinks","quality":80,"affinity":[4,4,5]},
+  {"name":"梅サワー","price":620,"cost":186,"minutes":1.3,"station":"drinks","quality":78,"affinity":[2,4,7]}
+]

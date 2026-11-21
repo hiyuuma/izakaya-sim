@@ -1,0 +1,1159 @@
+Reading additional input from stdin...
+OpenAI Codex v0.167.0
+--------
+workdir: /home/hatch/workspace/izakaya-sim
+model: gpt-6.2-sol
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: none
+reasoning summaries: none
+session id: 01a1fef4-94a1-7423-be8f-850f34a512c6
+--------
+user
+docs/briefs/PHASE2_BRIEF.md を読んで、その指示通りに Phase 2（エンジン試作）を実装してください。設計の正本は docs/DESIGN.md です。節目ごとに reports/PHASE2_PROGRESS.md へ進捗を追記し、最後に自動テストを実行して reports/PHASE2_REPORT.md を納品してください。
+warning: Codex could not find bubblewrap on PATH. Install bubblewrap with your OS package manager. See the sandbox prerequisites: https://developers.openai.com/codex/concepts/sandboxing#prerequisites. Codex will use the bundled bubblewrap in the meantime.
+codex
+Phase 2 のブリーフと設計書、リポジトリの作業指示を確認します。実装の節目は進捗ファイルに追記し、最後に自動テストの結果を報告書にまとめます。
+exec
+/bin/bash -lc "git status --short; rg --files --hidden -g '"'!.git'"' | head -100; cat docs/briefs/PHASE2_BRIEF.md; rg --files -g AGENTS.md -g '"'!node_modules'"'" in /home/hatch/workspace/izakaya-sim
+ exited 1 in 901ms:
+ M docs/LEDGER.md
+?? reports/phase2_codex.log
+reports/phase2_codex.log
+reports/RESEARCH_GROK.md
+docs/LEDGER.md
+docs/briefs/PHASE2_BRIEF.md
+docs/DESIGN.md
+# Phase 2 発注書：エンジン試作
+
+対象プロジェクト：~/workspace/izakaya-sim/（このディレクトリで作業すること）
+設計の正本：docs/DESIGN.md（特に §3 時間、§4 マップ、§5 経路と混雑緩和、§6 客AI、§7 店員AI、§14 ドット絵規格）。台帳：docs/LEDGER.md。
+エンジン：Godot 4.7.2（バイナリは ~/.local/opt/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64）。
+
+## 目的
+「店員と客がアイソメ店内を自律的に動き、注文→調理→配膳→飲食→会計→退店が1営業分回る」ことを、プレースホルダー見た目で証明する。見た目の作り込みは Phase 2.5／6 の仕事で、ここでは仕組みの正しさが全て。
+
+## 実装範囲
+1. Godot プロジェクトを game/ に作る。メインシーンで店内が表示されること。
+2. アイソメグリッド：タイル 64×32、店内 14×10。床・壁・カウンター6席・テーブル3卓・厨房（焼き台／ドリンク場／受取口）・入口・レジをデータ駆動（data/ の JSON か GDScript 辞書）で配置する。
+3. 経路探索：AStarGrid2D 等で家具を障害物として回避。§5 の混雑緩和を必ず実装する：エージェント同士はすり抜け可（物理衝突で止まらない）、近接時は減速、経路の再計算にタイムアウトと迂回を持つ。完全停止（デッドロック）を作らないこと。
+4. 客AI：状態遷移 来店→着席（空席待ち含む）→注文→飲食→（追加注文は確率）→会計→退店。客層はサラリーマン／グループ／カップルの3種（常連は Phase 3）。満足度を 待ち時間・料理品質・価格 から算出する。
+5. 店員AI：ホール（案内・注文取り・配膳・会計をタスクとして処理）と厨房（伝票キューで調理、設備ごとに同時数制限、腕前で時間と品質が変動）。
+6. 時間：17:00〜24:00 を加速進行（×1で約5分、テスト用に高速モード可）。時間帯で来客率が変わる（19〜21時ピーク）。閉店で全客が退店し、日次サマリ（売上・客数・平均満足度）を出す。
+7. メニュー：初期10品をデータで持ち、価格・原価・調理時間・必要設備・客層相性を持つ。
+8. デバッグHUD：時刻、資金、本日売上、店内人数、平均満足度。ポーズと速度切替（×1／×4／×16）。
+
+## 自動テスト（完了条件に含む）
+- ヘッドレスで1営業分を高速シミュレーションするテストスクリプト（tools/ か tests/）を作り、実行結果を reports/phase2_test_results.txt に残すこと。
+- 合格基準：(a) 売上 > 0、(b) 来店した客が全員退店する（残留0）、(c) どのエージェントも 30 ゲーム内分以上同じ場所で停止しない、(d) 経路探索の失敗（到達不能で諦めた移動）が総移動の 1% 未満。
+- テストが落ちたら、基準を下げるのではなく原因を直すこと。直しきれない項目は報告書に正直に書くこと。
+
+## 進捗と保全
+- 節目ごとに reports/PHASE2_PROGRESS.md へ「済んだこと／次」を追記すること（セッションが切れても復旧できるように）。
+- git commit はサンドボックスの都合で失敗してよい（司令塔が後でコミットする）。失敗しても作業を止めないこと。
+
+## 納品
+- reports/PHASE2_REPORT.md：作ったもの、テスト結果の実数、既知の問題、設計と変えた点があれば理由。
+- 起動方法を game/README.md に書くこと（GUI起動とヘッドレステストの両方）。
+
+exec
+/bin/bash -lc 'cat docs/DESIGN.md; ls -l ~/.local/opt/godot-4.7.2/; command -v godot godot4; ls -la; for f in ../AGENTS.md AGENTS.md; do if test -f "$f"; then cat "$f"; fi; done' in /home/hatch/workspace/izakaya-sim
+ succeeded in 799ms:
+# 居酒屋経営シミュレーション DESIGN.md v0.1
+
+作成：2026-11-21（Phase 1）。根拠：承認済み計画（2026-11-21）＋ Phase 0 需要偵察 `reports/RESEARCH_GROK.md`。
+エンジン：Godot 4.7.2。プラットフォーム：Windows＋Web。アート：ドット絵（確定）。
+
+## 1. コンセプト
+
+- 仮称：『居酒屋ほろよい堂』（正式タイトルは G2 前後に決定、要商標確認）
+- 2D クォータービューで、店員と客がリアルタイムに自律移動する居酒屋経営シム。カイロソフト型。
+- 売りは3つ。(1) 眺めて楽しい自律する店内、(2) 配置がそのまま経営になるレイアウト、(3) 組み合わせで発見するメニュー開発。
+- プレイヤーは店主。営業中は基本「見守り＋たまの判断」、閉店後に経営操作（配置・価格・採用・開発・仕入れ）を行う。
+- 1店舗を育て切る。チェーン展開はしない。拡張と改装で店が変わっていく。
+
+## 2. 需要偵察からの設計反映（Phase 0 の示唆）
+
+入れる：
+- 稼ぐ→設備投資→解放→さらに稼ぐ、の循環を最優先で回す。
+- 配置そのものを玩具にする。効率特化の店も、ごちゃごちゃした愛着のある店も成立させる。
+- 席種で客層が変わる（カウンター＝一人客・常連、テーブル＝グループ、座敷＝宴会）。
+- 常連システムと客の一言（吹き出し）。常連は決まった席・決まった注文を持つ。
+- 中盤は忙しく、終盤は店が自動で回って達成感が出る難易度曲線。
+
+避ける：
+- レシピ解放の一本道。開発は食材×調理法×酒の組み合わせ試行で発見できる自由度を持たせる。
+- 質の低い強制ミニゲームは入れない。調理も配膳も店員AIがやる。
+- 導線の完全詰まりで店が死ぬ仕様。混雑は減速と不満で表し、通行不能にはしない（§5の緩和）。
+- 重い1日。1営業は実時間5〜6分を上限にする（§3）。
+- セーブ消失。配置変更のたびにオートセーブし、営業も日次で自動保存する（§13）。
+
+## 3. 時間とゲームループ
+
+- 営業時間：17:00〜24:00（ゲーム内7時間）。速度は実時間で 1営業＝約5分（標準速）。速度切替 ×1／×2／×4 とポーズ。
+- 1日の流れ：開店準備（配置・メニュー・人員の最終確認）→ 営業（リアルタイム）→ 閉店精算（売上・原価・人件費・満足度・常連化・イベント結果）→ 経営フェーズ（配置換え、開発、採用、仕入れ、宣伝）→ 翌日。
+- 区切り：1ヶ月＝営業25日想定ではなく、まずスライスは連続7日。フル版は月次精算＋季節（春夏秋冬で客層と旬食材が変化）。
+- 時間帯で客の流れが変わる：17〜19時＝仕事帰りの一人客、19〜21時＝ピーク（グループ・宴会）、21〜23時＝二次会と常連、23時〜＝ラストオーダー前の駆け込みと酔客。
+
+## 4. 店内マップとクォータービュー
+
+- アイソメトリック（ダイヤ型）タイル。タイル基準 64×32 px、店内初期サイズ 14×10 タイル、拡張で最大 20×14＋2階席（フル版）。
+- オブジェクト：入口、レジ、カウンター席、テーブル席、座敷、厨房（焼き台・揚げ場・刺身台・ドリンク場）、食材庫、トイレ、装飾（提灯、暖簾、ポスター、観葉植物、水槽など）。
+- 配置ルール：厨房設備と席はグリッド占有。装飾は壁際と空きマスに置け、評判（雰囲気値）に効く。効率指標として「厨房から席までの距離」「通路幅」を内部で計算し、配膳時間に反映する。
+- 描画：Yソートで手前・奥を表現。煙（焼き台）、湯気、提灯の明滅など小さな環境アニメーションを常時入れる。「眺める画面」が主役なので、UIは画面端に寄せ、店内を最大化する。
+
+## 5. 経路探索と混雑の緩和
+
+- A* でグリッド経路探索。店員と客は目的地（席、厨房受取口、レジ、出口）へ自律移動する。
+- 緩和仕様（偵察示唆）：エージェント同士はすれ違い可能（すれ違い時に短時間減速）。通路が埋まっても完全停止しない。待ちが一定時間を超えたら迂回ルート再計算。それでも解消しない混雑は「混雑度」として満足度にだけ効かせる。
+- 行列：入口待ち、レジ待ちはキューとして可視化する。待ち時間の見える化が経営判断（人員不足の検知）につながる。
+
+## 6. 客AI
+
+状態遷移：来店 →（空席なしなら）入口待ち／離脱判定 → 案内・着席 → 注文決定 → 飲食 → 追加注文（確率と酔い度）→ 会計 → 退店。途中で満足度が下限を割ると早期退店。
+
+客層（スライスは4種、フル版8種）：
+- サラリーマン（一人、カウンター好み、ビール＋焼き鳥、回転速い）
+- グループ会社員（テーブル、注文量多い、滞在長い）
+- カップル（雰囲気重視、単価中、写真映えする盛り付けに反応）
+- 常連（個別パラメータ。好みの席と注文を持ち、来店頻度が評判で上がる）
+- フル版追加：学生（安さ重視）、観光客（名物メニュー重視）、宴会客（座敷、団体予約）、酔っ払い（トラブル源にもなる）
+
+内部パラメータ：空腹、喉の渇き、予算、酔い度、忍耐（待ち許容）、雰囲気感度。満足度は 待ち時間・料理の質・価格納得感・接客速度・雰囲気 から算出し、吹き出しの一言とチップ／常連化に反映する。
+
+## 7. 店員AI
+
+役割：ホール、厨房、店主（プレイヤーの分身ではなくベテラン枠として配置可）。
+- ホール：案内→注文取り→厨房へ伝票→配膳→下げ膳→会計、をタスクキューで自律処理。接客値で処理速度と客の満足度補正。
+- 厨房：伝票キューを調理。設備ごとに同時調理数が決まる。腕前で調理時間と品質（味）が変わる。得意分野（焼き／揚げ／刺身／酒）を持つ。
+- パラメータ：接客、調理（分野別）、スピード、体力（営業後半に低下）、時給、性格特性（愛想がいい、段取り上手、酔客に強い等はフル版）。
+- 採用：閉店後の求人リストから採用。候補者の見える化を明確にする（偵察示唆：増やせる操作が分からない状態を作らない）。育成は経験値で自動成長＋研修（費用）でブースト。
+- スライス範囲：ホール2名・厨房2名まで、店員総数6名まで。
+
+## 8. メニューと開発
+
+- メニューは 料理（焼き物、揚げ物、刺身・冷菜、〆）と 酒（ビール、日本酒、焼酎、ハイボール、サワー）に分ける。料理と酒は別軸で解放・開発する。
+- 各メニュー：原価、価格（プレイヤー設定、推奨価格あり）、調理時間、必要設備、味、見た目、人気（客層別相性）。
+- 開発：食材×調理法の組み合わせを試すと新メニューを発見する。例：鶏＋炭火焼き＝焼き鳥盛り、鶏＋揚げ＝唐揚げ、旬食材で限定メニュー。試作は費用と1日を使う。失敗ではなく「惜しい一品」としてヒント（客の反応文）が出る。
+- 相性ボーナス：特定の料理×酒の同時注文で満足度と追加注文率が上がる（例：焼き鳥×ビール、刺身×日本酒）。発見した相性は図鑑に記録される。
+- スライス範囲：初期メニュー10品、開発で増えて最大20品。フル版は60品＋季節限定。
+
+## 9. 経済バランス（初期値、検証で調整）
+
+- 初期資金 50万円。初期店内：カウンター6席、テーブル3卓（12席）、厨房設備3種、店員3名。
+- 客単価の目安 2,500〜4,000円、原価率30%、人件費は時給×実働。家賃は月次（フル版）／スライスは日次固定費として簡略化。
+- 評判：星1.0〜5.0。満足度の平均と口コミイベントで変動。星が上がると来客数と客層が広がる。
+- 赤字でも即終了にしない。資金がマイナスになると「貸付イベント（条件付き）」か評判で立て直す猶予を出す。ゲームオーバーは資金−20万円で確定（フル版で要再検討）。
+- バランス検証：AI対AIの自動営業シミュレーション（描画なし高速実行）で、放置しても破綻しない／最適配置で伸びる、の両方を確認する（Phase 4）。
+
+## 10. イベント
+
+発生型は3種：営業中のリアルタイム発生（その場で選択肢）、閉店後の経営イベント、予約・季節の定期イベント。
+スライスで入れる代表例（各3択前後、結果は売上・評判・常連・店員状態に分岐）：
+- 団体予約の電話（受ける席数とコースで分岐）
+- 酔っ払いのトラブル（店員特性で結果変化）
+- グルメブロガーの来店（気づくかどうかで分岐、SNS拡散）
+- 食材の特売／高騰（仕入れ判断）
+- 店員の相談（シフト・給与・研修）
+- 常連の誕生日（サプライズで常連度上昇）
+- 衛生検査（厨房の清潔度＝設備状態で判定）
+フル版では 30種以上＋季節イベント（花見、夏祭り、忘年会シーズン、年始）。
+
+## 11. 成長と解放
+
+- 評判の星と累計売上に応じて解放：席種（座敷）、設備（炭火台上位、食洗機）、装飾、開発食材、求人の質、店内拡張。
+- 図鑑：メニュー図鑑、相性図鑑、常連名鑑、客層図鑑。埋める楽しさを「眺める楽しさ」の次に置く。
+- 実績的な目標表示：次の解放まであと何が要るかを常時見せる（目標の分かりやすさ＝偵察示唆）。
+
+## 12. UI画面
+
+- メイン（営業）：店内全景、上部HUD（時刻、資金、評判、本日の売上）、右下に速度操作とイベント通知。客・店員をクリックすると小さなステータスと一言。
+- 閉店精算：日次レポート（売上推移、人気メニュー、満足度内訳、常連化した客）。
+- 経営フェーズ：タブで 配置／メニュー・価格／開発／採用・育成／仕入れ・宣伝。各画面は店内プレビューと連動する。
+- 配置モード：グリッド表示、置ける／置けないの色分け、取り消しとやり直し、配置の即時オートセーブ。
+
+## 13. セーブ
+
+- オートセーブ：配置変更時、日次精算時、イベント選択時。スロットは自動1＋手動3。
+- セーブ破損対策：世代を2つ保持し、読み込み失敗時は前世代へフォールバックする。
+
+## 14. ドット絵アート仕様（G1ゲート用）
+
+- キャラ：2頭身ちび。基準サイズ 32×44 px前後（タイル64×32に収まる比率）。店員は制服（法被）で役割の色分け、客は客層ごとにシルエットと色で判別できること。
+- アニメーション規格：移動4方向×歩行4フレーム、待機2フレーム、役割ポーズ（調理、配膳＝盆持ち、会計、挨拶）各2〜4フレーム。酔い客は千鳥足の差分。
+- 店内タイル・家具：アイソメの床（板張り／畳）、壁、厨房設備、席種、装飾。夜の居酒屋として暖色照明を基調にし、提灯と暖簾を店の顔にする。
+- 生成パイプライン：Codex組み込み画像生成（GPT Image最新世代）で原画→ドット絵化・減色（パレット統一）→ドット修正。パレットは先に固定し、全素材で共有する。
+- G1試作物：店員1名（ホール法被）、客1名（サラリーマン）、店内1画面（カウンター＋厨房＋テーブル）。これで「眺めて楽しいか」を判定してから量産に入る。
+
+## 15. サウンド
+
+- BGM：営業中の賑やかな居酒屋環境音＋軽い和風ジャズ／アコーディオ系ループ（後段で Suno Pro、インストメンタル）。閉店後は静かな曲に切替。
+- SE：入店の「いらっしゃい」掛け声（ボイスではなく短い効果音＋吹き出しで代替も可）、注文、調理音、乾杯、レジ。SEはドット絵の小ネタとセットで作る。
+
+## 16. バーティカルスライス範囲（Phase 3 の完成条件）
+
+入れる：店内1フロア、客層4種、店員（ホール／厨房）AI一式、メニュー10→20品、価格設定、簡易レイアウト変更（席と装飾の移動）、日次精算、イベント5種、常連の最小実装、セーブ／オートセーブ、7営業日で評判が星2に届く成長。
+入れない（フル版送り）：2階・拡張の全段、季節、宴会予約の本格運用、店員の性格特性の全種、月次精算と家賃、貸付イベント。
+
+ゲート：
+- G1（アート）：§14試作をユーザーが目視判定。
+- G2（プレイ）：スライスをユーザーがプレイし、「眺めて楽しい／経営判断が効く」の判定。通過後に Phase 4 以降へ。
+
+## 17. リスクと対策
+
+- 経路詰まりで体験が壊れる → §5の緩和をエンジン試作（Phase 2）の最初に検証する。混雑再現テストを自動化する。
+- ドット絵量産の品質ばらつき → パレット固定と規格化、G1で少量試作してから量産。歩行アニメはフレーム数を絞って統一する。
+- 経営が単調になる → イベントと常連、時間帯で客の流れを変える。開発の組み合わせ発見を中盤の主目標にする。
+- 1日が長いと疲れる → 5分上限、×4速と「閉店までスキップ（精算のみ）」を用意する。
+total 142984
+-rwxr-xr-x 1 root nogroup 146414384 Aug 17 23:49 Godot_v4.7.2-stable_linux.x86_64
+/home/hatch/.local/bin/godot
+total 0
+drwxrws--- 1 root nogroup   64 Nov 22 01:33 .
+drwxrws--- 1 root nogroup 1258 Nov 21 14:42 ..
+dr-xr-xr-x 2 root root      40 Nov 22 01:33 .agents
+dr-xr-xr-x 2 root root      40 Nov 22 01:33 .aws
+dr-xr-xr-x 2 root root      40 Nov 22 01:33 .codex
+drwxrws--- 1 root nogroup  144 Nov 22 01:33 .git
+drwxrws--- 1 root nogroup   48 Nov 22 01:33 docs
+drwxrws--- 1 root nogroup   64 Nov 22 01:33 reports
+
+exec
+/bin/bash -lc "mkdir -p game/{data,scripts,tests}
+cat > reports/PHASE2_PROGRESS.md <<'EOF'
+# Phase 2 進捗
+
+## 仕様確認
+- 済んだこと — 発注書と設計書を確認し、GUI とヘッドレステストで営業ロジックを共有する構成を決めた。
+- 次 — 店内データ、経路探索、客と店員の状態遷移を実装する。
+EOF
+echo .godot/ > game/.gitignore
+cat > game/project.godot <<'EOF'
+config_version=5
+[application]
+config/name=\"居酒屋ほろよい堂\"
+run/main_scene=\"res://main.tscn\"
+[display]
+window/size/viewport_width=1080
+window/size/viewport_height=640
+window/stretch/mode=\"canvas_items\"
+[rendering]
+renderer/rendering_method=\"gl_compatibility\"
+textures/canvas_textures/default_texture_filter=0
+EOF
+cat > game/main.tscn <<'EOF'
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type=\"Script\" path=\"res://scripts/main.gd\" id=\"1\"]
+
+[node name=\"Izakaya\" type=\"Node2D\"]
+script = ExtResource(\"1\")
+EOF
+cat > game/data/menu.json <<'EOF'
+[
+  {\"name\":\"焼き鳥盛り\",\"price\":980,\"cost\":294,\"minutes\":4,\"station\":\"grill\",\"quality\":76,\"affinity\":[6,5,3]},
+  {\"name\":\"つくね\",\"price\":720,\"cost\":216,\"minutes\":3,\"station\":\"grill\",\"quality\":73,\"affinity\":[5,3,5]},
+  {\"name\":\"豚バラ串\",\"price\":820,\"cost\":246,\"minutes\":4,\"station\":\"grill\",\"quality\":74,\"affinity\":[5,5,2]},
+  {\"name\":\"焼き野菜\",\"price\":700,\"cost\":210,\"minutes\":3,\"station\":\"grill\",\"quality\":77,\"affinity\":[2,3,6]},
+  {\"name\":\"炙りしめ鯖\",\"price\":1100,\"cost\":330,\"minutes\":5,\"station\":\"grill\",\"quality\":82,\"affinity\":[3,5,6]},
+  {\"name\":\"焼きおにぎり\",\"price\":640,\"cost\":192,\"minutes\":3,\"station\":\"grill\",\"quality\":75,\"affinity\":[4,5,4]},
+  {\"name\":\"生ビール\",\"price\":680,\"cost\":204,\"minutes\":1,\"station\":\"drinks\",\"quality\":78,\"affinity\":[7,6,3]},
+  {\"name\":\"ハイボール\",\"price\":650,\"cost\":195,\"minutes\":1.2,\"station\":\"drinks\",\"quality\":76,\"affinity\":[5,6,3]},
+  {\"name\":\"日本酒\",\"price\":850,\"cost\":255,\"minutes\":1,\"station\":\"drinks\",\"quality\":80,\"affinity\":[4,4,5]},
+  {\"name\":\"梅サワー\",\"price\":620,\"cost\":186,\"minutes\":1.3,\"station\":\"drinks\",\"quality\":78,\"affinity\":[2,4,7]}
+]
+EOF
+cat > game/data/layout.gd <<'EOF'
+extends RefCounted
+
+const SIZE := Vector2i(14, 10)
+const TILE := Vector2(64, 32)
+const ENTRY := Vector2i(12, 9)
+const REGISTER := Vector2i(13, 7)
+const PAY := Vector2i(12, 7)
+const CASHIER := Vector2i(13, 8)
+const PICKUP := Vector2i(10, 2)
+const ENTRY_QUEUE := [Vector2i(11, 9), Vector2i(10, 9), Vector2i(9, 9), Vector2i(8, 9)]
+const PAY_QUEUE := [PAY, Vector2i(12, 8), Vector2i(11, 8), Vector2i(10, 8)]
+const COUNTER := [Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2),
+	Vector2i(5, 2), Vector2i(6, 2), Vector2i(7, 2)]
+const TABLES := [Vector2i(3, 6), Vector2i(7, 6), Vector2i(10, 6)]
+const CHAIR_OFFSETS := [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, 0)]
+const SERVICE_OFFSETS := [Vector2i(0, -2), Vector2i(-1, -1), Vector2i(0, 2), Vector2i(1, -1)]
+const EQUIPMENT := {
+	\"grill\": {\"cell\": Vector2i(9, 1), \"access\": Vector2i(9, 2), \"capacity\": 1},
+	\"drinks\": {\"cell\": Vector2i(12, 1), \"access\": Vector2i(12, 2), \"capacity\": 1},
+}
+
+static func furniture() -> Array[Dictionary]:
+	var objects: Array[Dictionary] = [{\"cell\": REGISTER, \"kind\": \"register\"}]
+	for cell in COUNTER:
+		objects.append({\"cell\": cell, \"kind\": \"counter\"})
+	for cell in TABLES:
+		objects.append({\"cell\": cell, \"kind\": \"table\"})
+	for station in EQUIPMENT:
+		objects.append({\"cell\": EQUIPMENT[station].cell, \"kind\": station})
+	for group in seat_groups():
+		for seat in group.seats:
+			objects.append({\"cell\": seat.cell, \"kind\": \"chair\"})
+	return objects
+
+static func seat_groups() -> Array[Dictionary]:
+	var groups: Array[Dictionary] = []
+	for cell in COUNTER:
+		groups.append({\"owner\": -1, \"seats\": [
+			{\"cell\": cell + Vector2i.DOWN, \"access\": cell + Vector2i(0, 2)}]})
+	for cell in TABLES:
+		var seats: Array[Dictionary] = []
+		for i in CHAIR_OFFSETS.size():
+			seats.append({\"cell\": cell + CHAIR_OFFSETS[i], \"access\": cell + SERVICE_OFFSETS[i]})
+		groups.append({\"owner\": -1, \"seats\": seats})
+	return groups
+
+static func project(cell: Vector2) -> Vector2:
+	return Vector2((cell.x - cell.y) * TILE.x, (cell.x + cell.y) * TILE.y) * 0.5
+EOF
+cat docs/LEDGER.md
+\""'$HOME/.local/opt/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64" --version' in /home/hatch/workspace/izakaya-sim
+ succeeded in 2832ms:
+# 進行台帳 LEDGER（居酒屋経営シム）
+
+運用：司令塔 Muse が各フェーズを検収し、次を発注する。自律完走モード（ユーザー指示 2026-11-22「自律的に進めて完走して」）— フェーズごとの承認待ちはしない。停止条件は (1) 課金・購入が発生する時、(2) 公開・商標など対外判断、(3) ユーザーの実機でしか確認できない事項、のみ。
+
+## フェーズ一覧
+
+| Phase | 内容 | 担当（モデル） | 成果物／完了マーカー | 状態 |
+|---|---|---|---|---|
+| 0 | 需要偵察（X検索） | Grok Build（X Premium Plus） | reports/RESEARCH_GROK.md | 完了・検収済み 2026-11-21 |
+| 1 | DESIGN v0.1 | Muse（Muse Wonder） | docs/DESIGN.md | 完了・検収済み 2026-11-21 |
+| 2 | エンジン試作：アイソメグリッド、A*＋混雑緩和、客／店員AI、時間進行、自動テスト | Codex（ベンダーバイナリ） | game/project.godot、reports/PHASE2_REPORT.md、テスト結果 | 発注中 |
+| 2.5 | G1アート試作：店員1・客1・店内1画面（ドット絵） | Codex 画像生成（GPT Image 最新世代）＋ Muse 目視QA | assets/trial/ 一式 | 未着手（Phase 2 と並行可） |
+| 3 | バーティカルスライス：7営業日、注文〜会計、日次精算、価格・簡易配置、イベント5種、セーブ | Codex（メイン）／ UI量産は Cursor Composer 2.5 | reports/PHASE3_REPORT.md、プレイ可能ビルド | 未着手 |
+| 4 | 経営拡張：開発（組み合わせ発見）、採用・育成、レイアウト本格化、相性・図鑑 | Codex／Devin SWE-2 medium（チケット単位） | reports/PHASE4_REPORT.md | 未着手 |
+| 5 | イベント量産・常連本格化・季節の入口・バランス（AI対AI検証） | Codex／Gemini 4 Neon（文案）＋ yomiyasu | reports/PHASE5_REPORT.md | 未着手 |
+| 6 | アート量産・BGM/SE、最終バランス、Windows＋Web書き出し、最終検収 | Codex 画像生成／Suno Pro（ユーザーアカウント、要操作確認） | 配布ビルド、reports/FINAL_REPORT.md | 未着手 |
+
+## 検収済み
+- Phase 0/1：2026-11-21、司令塔が原物を照合して PASS。
+
+## 中断・復旧記録
+- （なし）
+
+## チェックバック
+- Phase 2：Codex セッション起動 2026-11-22 01:37頃（バックグラウンド exec、ログ reports/phase2_codex.log）。初回チェックは cron `izakaya-phase2-check-1`（2026-11-22 02:49 JST頃）。
+4.7.2.stable.official.ed1daf0bf
+
+exec
+/bin/bash -lc "cat > game/scripts/navigation.gd <<'EOF'
+extends RefCounted
+
+const Layout = preload(\"res://data/layout.gd\")
+const RETRY_MINUTES := 1.5
+const TRAFFIC_SCALE := 0.58
+
+class Walker:
+	var position: Vector2
+	var cell: Vector2i
+	var goal: Vector2i
+	var route: Array[Vector2i] = []
+	var moving := false
+	var retry_in := 0.0
+	var congestion := 0.0
+	var stalled := 0.0
+
+	func _init(start: Vector2i) -> void:
+		position = Vector2(start)
+		cell = start
+		goal = start
+
+var grid := AStarGrid2D.new()
+var moves := 0
+var failures := 0
+var reroutes := 0
+var slowed_minutes := 0.0
+var max_stalled := 0.0
+
+func _init() -> void:
+	grid.region = Rect2i(Vector2i.ZERO, Layout.SIZE)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	grid.update()
+	for object in Layout.furniture():
+		grid.set_point_solid(object.cell)
+
+func go(walker: Walker, goal: Vector2i) -> void:
+	if walker.goal == goal and (walker.moving or walker.position == Vector2(goal)):
+		return
+	moves += 1
+	walker.goal = goal
+	walker.route.clear()
+	# Finish the current tile transition before changing direction.
+	if walker.position "'!= Vector2(walker.cell):
+		walker.route.append(walker.cell)
+	walker.moving = true
+	walker.retry_in = 0.0
+	walker.congestion = 0.0
+
+func _plan(walker: Walker, traffic: Dictionary) -> Array[Vector2i]:
+	if not grid.region.has_point(walker.goal) or grid.is_point_solid(walker.goal):
+		return []
+	for cell in traffic:
+		if cell != walker.goal and grid.region.has_point(cell) and not grid.is_point_solid(cell):
+			grid.set_point_weight_scale(cell, 1.0 + 3.0 * traffic[cell])
+	var path := grid.get_id_path(walker.cell, walker.goal)
+	for cell in traffic:
+		if grid.region.has_point(cell) and not grid.is_point_solid(cell):
+			grid.set_point_weight_scale(cell, 1.0)
+	if not path.is_empty():
+		path.pop_front()
+	return path
+
+func advance(walker: Walker, traffic: Dictionary, dt: float, pace: float) -> bool:
+	# False is a failed move after retries. The caller owns task recovery.
+	if not walker.moving:
+		return true
+	if walker.position == Vector2(walker.cell):
+		if walker.cell == walker.goal:
+			walker.moving = false
+			walker.stalled = 0.0
+			return true
+		if walker.route.is_empty():
+			walker.retry_in -= dt
+			if walker.retry_in <= 0.0:
+				walker.route = _plan(walker, {})
+				walker.retry_in = RETRY_MINUTES
+			if walker.route.is_empty():
+				walker.stalled += dt
+				max_stalled = maxf(max_stalled, walker.stalled)
+				if walker.stalled >= 3.0 * RETRY_MINUTES:
+					failures += 1
+					walker.moving = false
+					walker.stalled = 0.0
+					return false
+				return true
+		elif walker.congestion >= RETRY_MINUTES:
+			var alternate := _plan(walker, traffic)
+			if not alternate.is_empty() and alternate != walker.route:
+				walker.route = alternate
+				reroutes += 1
+			walker.congestion = 0.0
+	var next: Vector2i = walker.route.front()
+	var nearby := int(traffic.get(next, 0)) > 0
+	if next != walker.cell:
+		nearby = nearby or int(traffic.get(walker.cell, 0)) > 1
+	if nearby:
+		pace *= TRAFFIC_SCALE
+		walker.congestion += dt
+		slowed_minutes += dt
+	else:
+		walker.congestion = maxf(0.0, walker.congestion - dt)
+	walker.position = walker.position.move_toward(Vector2(next), dt * pace)
+	if walker.position == Vector2(next):
+		walker.cell = next
+		walker.route.pop_front()
+		walker.moving = next != walker.goal
+	walker.stalled = 0.0
+	return true
+EOF
+cat > game/scripts/simulation.gd <<'"'EOF'
+extends RefCounted
+
+const Layout = preload(\"res://data/layout.gd\")
+const Navigation = preload(\"res://scripts/navigation.gd\")
+const STEP := 0.125
+const OPEN := 17 * 60
+const CLOSE := 24 * 60
+const LAST_ENTRY := CLOSE - 36
+const CLEAR_TABLES := CLOSE - 25
+const INITIAL_FUNDS := 500_000
+
+enum State {ENTRY, GUIDED, ORDER, FOOD, EAT, PAY, LEAVE, DONE}
+enum Kind {SOLO, GROUP, COUPLE}
+
+class Party:
+	var id: int
+	var kind: int
+	var members: Array[Navigation.Walker] = []
+	var state := State.ENTRY
+	var age := 0.0
+	var duration := 0.0
+	var seat_group := -1
+	var tab := 0
+	var spent_on_round := 0
+	var rounds := 0
+	var ordered_at := 0.0
+	var waited := 0.0
+	var quality := 0.0
+	var served_items := 0
+	var patience := 0.0
+	var budget := 0
+	var intoxication := 0.0
+	var hospitality := 0.0
+	var congestion := 0.0
+
+class Worker:
+	var body: Navigation.Walker
+	var station := \"\"
+	var skill: float
+	var task: Dictionary = {}
+	var phase := 0
+	var remaining := 0.0
+
+var navigation := Navigation.new()
+var random := RandomNumberGenerator.new()
+var seats := Layout.seat_groups()
+var menu: Array
+var parties: Array[Party] = []
+var hall: Array[Worker] = []
+var kitchen: Array[Worker] = []
+var hall_queue: Array[Dictionary] = []
+var tickets: Array[Dictionary] = []
+var checkout: Array[Party] = []
+var active_equipment: Dictionary = {}
+var minute := float(OPEN)
+var next_arrival := 0.0
+var finished := false
+var revenue := 0
+var ingredient_cost := 0
+var arrived := 0
+var departed := 0
+var paid_guests := 0
+var satisfaction_total := 0.0
+var served_rounds := 0
+var extra_rounds := 0
+var party_counts := [0, 0, 0]
+var closing_rounds_cancelled := 0
+var movement_errors := 0
+
+func _init(seed_value: int = 721) -> void:
+	random.seed = seed_value
+	menu = JSON.parse_string(FileAccess.get_file_as_string(\"res://data/menu.json\"))
+	_add_worker(hall, Layout.PAY, 0.8)
+	_add_worker(hall, Layout.PICKUP, 0.65)
+	_add_worker(kitchen, Layout.EQUIPMENT.grill.access, 0.85, \"grill\")
+	_add_worker(kitchen, Layout.EQUIPMENT.drinks.access, 0.7, \"drinks\")
+
+func _add_worker(crew: Array[Worker], cell: Vector2i, skill: float, station := \"\") -> void:
+	var worker := Worker.new()
+	worker.skill = skill
+	worker.station = station
+	worker.body = Navigation.Walker.new(cell)
+	crew.append(worker)
+
+func step() -> void:
+	if finished:
+		return
+	minute += STEP
+	if minute >= next_arrival and minute < LAST_ENTRY:
+		_arrive()
+	var traffic := {}
+	for party in parties:
+		if party.state in [State.ENTRY, State.GUIDED, State.PAY, State.LEAVE]:
+			for member in party.members:
+				_count_traffic(traffic, member)
+	for worker in hall + kitchen:
+		_count_traffic(traffic, worker.body)
+	for party in parties:
+		if party.state in [State.ENTRY, State.GUIDED, State.PAY, State.LEAVE]:
+			for member in party.members:
+				if member.moving and int(traffic.get(member.cell, 0)) > 1:
+					party.congestion += STEP / party.members.size()
+				if not navigation.advance(member, traffic, STEP, 4.4):
+					movement_errors += 1
+					# Abandon the party's current service and route everyone out.
+					if party.state "'!= State.LEAVE:
+						_request_exit(party)
+		_update_party(party)
+	_update_queues()
+	for worker in hall:
+		if not navigation.advance(worker.body, traffic, STEP, 5.0):
+			movement_errors += 1
+			hall_queue.push_front(worker.task)
+			worker.task = {}
+		_update_hall(worker)
+	for worker in kitchen:
+		if not navigation.advance(worker.body, traffic, STEP, 5.0):
+			movement_errors += 1
+			_release_equipment(worker)
+			tickets.push_front(worker.task)
+			worker.task = {}
+		_update_kitchen(worker)
+	if minute >= CLOSE and arrived == departed:
+		finished = true
+
+func _count_traffic(traffic: Dictionary, body: Navigation.Walker) -> void:
+	traffic[body.cell] = int(traffic.get(body.cell, 0)) + 1
+
+func _arrive() -> void:
+	var party := Party.new()
+	party.id = parties.size()
+	var hour := minute / 60.0
+	var roll := random.randf()
+	if hour < 19.0:
+		party.kind = Kind.SOLO if roll < 0.72 else (Kind.COUPLE if roll < 0.93 else Kind.GROUP)
+		next_arrival = minute + random.randf_range(12.0, 18.0)
+	elif hour < 21.0:
+		party.kind = Kind.GROUP if roll < 0.58 else (Kind.COUPLE if roll < 0.82 else Kind.SOLO)
+		next_arrival = minute + random.randf_range(8.0, 13.0)
+	else:
+		party.kind = Kind.COUPLE if roll < 0.40 else (Kind.SOLO if roll < 0.85 else Kind.GROUP)
+		next_arrival = minute + random.randf_range(11.0, 17.0)
+	var count := 1
+	match party.kind:
+		Kind.COUPLE: count = 2
+		Kind.GROUP: count = random.randi_range(3, 4)
+	party.budget = count * [2400, 3100, 2750][party.kind]
+	party.patience = float([12, 17, 15][party.kind])
+	for i in count:
+		party.members.append(Navigation.Walker.new(Layout.ENTRY))
+	parties.append(party)
+	party_counts[party.kind] += 1
+	arrived += count
+
+func _transition(party: Party, state: int) -> void:
+	party.state = state
+	party.age = 0.0
+
+func _all_at_goal(party: Party) -> bool:
+	for member in party.members:
+		if member.moving or member.position != Vector2(member.goal):
+			return false
+	return true
+
+func _send_party(party: Party, goal: Vector2i) -> void:
+	for member in party.members:
+		navigation.go(member, goal)
+
+func _update_party(party: Party) -> void:
+	party.age += STEP
+	match party.state:
+		State.ENTRY:
+			party.waited += STEP
+			if party.age >= party.patience or minute >= LAST_ENTRY:
+				_request_exit(party)
+		State.GUIDED:
+			party.waited += STEP
+			if minute >= CLEAR_TABLES:
+				_request_exit(party)
+			elif _all_at_goal(party):
+				_transition(party, State.ORDER)
+				_queue_hall(party, "order", State.ORDER)
+		State.ORDER, State.FOOD:
+			party.waited += STEP
+			if minute >= CLEAR_TABLES or _satisfaction(party) < 28.0:
+				if party.state == State.FOOD:
+					closing_rounds_cancelled += int(minute >= CLEAR_TABLES)
+				_request_checkout(party)
+		State.EAT:
+			if minute >= CLEAR_TABLES or party.age >= party.duration:
+				var extra_chance := float([0.34, 0.58, 0.5][party.kind]) * (1.0 - party.intoxication)
+				if minute < LAST_ENTRY and party.rounds == 1 and party.tab < party.budget '"\\
+						and _satisfaction(party) >= 50.0 and random.randf() < extra_chance:
+					_transition(party, State.ORDER)
+					_queue_hall(party, \"order\", State.ORDER)
+				else:
+					_request_checkout(party)
+		State.LEAVE:
+			if _all_at_goal(party):
+				_transition(party, State.DONE)
+				departed += party.members.size()
+				satisfaction_total += _satisfaction(party) * party.members.size()
+
+func _update_queues() -> void:
+	var waiting := 0
+	for party in parties:
+		if party.state "'!= State.ENTRY:
+			continue
+		if party.seat_group < 0:
+			for index in seats.size():
+				var group: Dictionary = seats[index]
+				if group.owner < 0 and group.seats.size() >= party.members.size():
+					group.owner = party.id
+					party.seat_group = index
+					_queue_hall(party, "guide", State.ENTRY)
+					break
+		_send_party(party, Layout.ENTRY_QUEUE[mini(waiting, Layout.ENTRY_QUEUE.size() - 1)])
+		waiting += 1
+	for index in checkout.size():
+		_send_party(checkout[index], Layout.PAY_QUEUE[mini(index, Layout.PAY_QUEUE.size() - 1)])
+	if not checkout.is_empty() and _all_at_goal(checkout.front()):
+		var first: Party = checkout.front()
+		if first.duration == 0.0:
+			first.duration = 1.0
+			_queue_hall(first, "cash", State.PAY)
+
+func _service_cell(party: Party) -> Vector2i:
+	return seats[party.seat_group].seats[0].access
+
+func _queue_hall(party: Party, kind: String, state: int) -> void:
+	hall_queue.append({"party": party, "kind": kind, "state": state})
+
+func _request_checkout(party: Party) -> void:
+	if party.seat_group >= 0:
+		seats[party.seat_group].owner = -1
+		party.seat_group = -1
+	if party.tab == 0:
+		_request_exit(party)
+		return
+	_transition(party, State.PAY)
+	party.duration = 0.0
+	checkout.append(party)
+
+func _request_exit(party: Party) -> void:
+	if party.seat_group >= 0:
+		seats[party.seat_group].owner = -1
+		party.seat_group = -1
+	checkout.erase(party)
+	_transition(party, State.LEAVE)
+	_send_party(party, Layout.ENTRY)
+
+func _update_hall(worker: Worker) -> void:
+	if not worker.task.is_empty():
+		var party: Party = worker.task.party
+		if party.state != worker.task.state:
+			worker.task = {}
+	if worker.task.is_empty():
+		var chosen := -1
+		var priority := -1
+		for index in hall_queue.size():
+			var task: Dictionary = hall_queue[index]
+			var party: Party = task.party
+			if party.state == task.state:
+				var rank := int({"guide": 0, "order": 1, "serve": 2, "cash": 3}[task.kind])
+				if rank > priority:
+					chosen = index
+					priority = rank
+		if chosen < 0:
+			hall_queue = hall_queue.filter(func(task: Dictionary) -> bool: return task.party.state == task.state)
+			return
+		worker.task = hall_queue.pop_at(chosen)
+		worker.phase = 0
+		worker.remaining = 1.2 - worker.skill
+		var party: Party = worker.task.party
+		var destination := Layout.PICKUP
+		match worker.task.kind:
+			"guide": destination = party.members[0].goal
+			"order": destination = _service_cell(party)
+			"cash": destination = Layout.CASHIER
+		navigation.go(worker.body, destination)
+		return
+	if worker.body.moving:
+		return
+	var party: Party = worker.task.party
+	if worker.task.kind == "guide" and not _all_at_goal(party):
+		navigation.go(worker.body, party.members[0].goal)
+		return
+	if worker.task.kind == "serve" and worker.phase == 0:
+		worker.phase = 1
+		navigation.go(worker.body, _service_cell(party))
+		return
+	worker.remaining -= STEP
+	if worker.remaining > 0.0:
+		return
+	party.hospitality = maxf(party.hospitality, worker.skill)
+	match worker.task.kind:
+		"guide":
+			_transition(party, State.GUIDED)
+			for i in party.members.size():
+				navigation.go(party.members[i], seats[party.seat_group].seats[i].access)
+			navigation.go(worker.body, _service_cell(party))
+		"order":
+			_place_order(party)
+		"serve":
+			_serve(party, worker.task.order)
+		"cash":
+			revenue += party.tab
+			paid_guests += party.members.size()
+			_request_exit(party)
+	worker.task = {}
+
+func _choose_item(party: Party, station: String) -> Dictionary:
+	var total := 0
+	var options: Array[Dictionary] = []
+	for dish in menu:
+		if dish.station == station:
+			options.append(dish)
+			total += int(dish.affinity[party.kind])
+	var pick := random.randi_range(1, total)
+	for dish in options:
+		pick -= int(dish.affinity[party.kind])
+		if pick <= 0:
+			return dish
+	return options.back()
+
+func _place_order(party: Party) -> void:
+	_transition(party, State.FOOD)
+	party.ordered_at = minute
+	var order := {"pending": 0, "quality": 0.0, "price": 0, "items": 0, "drinks": 0}
+	for i in party.members.size():
+		var stations := ["grill", "drinks"] if party.rounds == 0 else ["drinks"]
+		for station in stations:
+			var dish := _choose_item(party, station)
+			# Batch equal dishes from a party on one equipment slot.
+			var batch: Dictionary = {}
+			for ticket in tickets:
+				if ticket.party == party and ticket.dish == dish:
+					batch = ticket
+					break
+			if batch.is_empty():
+				tickets.append({"party": party, "order": order, "dish": dish, "quantity": 1})
+				order.pending += 1
+			else:
+				batch.quantity += 1
+			order.price += int(dish.price)
+			order.items += 1
+			order.drinks += int(station == "drinks")
+
+func _update_kitchen(worker: Worker) -> void:
+	if worker.task.is_empty():
+		_assign_ticket(worker)
+		return
+	if worker.body.moving:
+		return
+	if worker.phase == 0:
+		worker.remaining -= STEP
+		if worker.remaining > 0.0:
+			return
+		_release_equipment(worker)
+		ingredient_cost += int(worker.task.dish.cost) * int(worker.task.quantity)
+		worker.phase = 1
+		navigation.go(worker.body, Layout.PICKUP)
+		return
+	var party: Party = worker.task.party
+	if party.state == State.FOOD:
+		var order: Dictionary = worker.task.order
+		order.quality += float(worker.task.quantity) * clampf(
+			float(worker.task.dish.quality) + (worker.skill - 0.65) * 28.0 + random.randf_range(-5, 5), 0, 100)
+		order.pending -= 1
+		if order.pending == 0:
+			_queue_hall(party, "serve", State.FOOD)
+			hall_queue.back()["order"] = order
+	worker.task = {}
+
+func _assign_ticket(worker: Worker) -> void:
+	for index in tickets.size():
+		var ticket: Dictionary = tickets[index]
+		var party: Party = ticket.party
+		if party.state != State.FOOD:
+			continue
+		var station: String = ticket.dish.station
+		var equipment: Dictionary = Layout.EQUIPMENT[station]
+		var active := int(active_equipment.get(station, 0))
+		if active >= equipment.capacity:
+			continue
+		var skill := worker.skill if station == worker.station else worker.skill * 0.72
+		active_equipment[station] = active + 1
+		worker.task = tickets.pop_at(index)
+		worker.task["equipment"] = station
+		worker.skill = worker.skill # Base skill is stable across assignments.
+		worker.task["skill"] = skill
+		worker.phase = 0
+		worker.remaining = float(ticket.dish.minutes) * (1.0 + 0.2 * (int(ticket.quantity) - 1)) / (0.65 + skill)
+		navigation.go(worker.body, equipment.access)
+		return
+	tickets = tickets.filter(func(ticket: Dictionary) -> bool: return ticket.party.state == State.FOOD)
+
+func _release_equipment(worker: Worker) -> void:
+	if worker.phase == 0 and not worker.task.is_empty():
+		active_equipment[worker.task.equipment] -= 1
+
+func _serve(party: Party, order: Dictionary) -> void:
+	party.tab += int(order.price)
+	party.quality += float(order.quality)
+	party.served_items += int(order.items)
+	party.intoxication = minf(0.85, party.intoxication + 0.23 * float(order.drinks) / party.members.size())
+	party.rounds += 1
+	served_rounds += 1
+	extra_rounds += int(party.rounds > 1)
+	_transition(party, State.EAT)
+	party.duration = float([9, 14, 12][party.kind]) * (1.0 if party.rounds == 1 else 0.56)
+
+func _satisfaction(party: Party) -> float:
+	var quality := party.quality / party.served_items if party.served_items > 0 else 54.0
+	var price_ratio := float(party.tab) / party.budget
+	var value := clampf(96.0 - 32.0 * price_ratio - 50.0 * maxf(0.0, price_ratio - 1.0), 0, 100)
+	return clampf(0.45 * quality + 0.30 * value + 21.0 + party.hospitality * 6.0
+		- 1.4 * party.waited - 0.35 * party.congestion, 0.0, 100.0)
+
+func average_satisfaction() -> float:
+	var total := satisfaction_total
+	for party in parties:
+		if party.state != State.DONE:
+			total += _satisfaction(party) * party.members.size()
+	return total / maxi(1, arrived)
+
+func funds() -> int:
+	return INITIAL_FUNDS + revenue - ingredient_cost
+
+func headcount() -> int:
+	return arrived - departed
+EOF
+sed -i '"'/var spent_on_round/d; /var ordered_at/d; /party.ordered_at = minute/d; /worker.skill = worker.skill/d; s/(worker.skill - 0.65)/(float(worker.task.skill) - 0.65)/' game/scripts/simulation.gd" in /home/hatch/workspace/izakaya-sim
+ succeeded in 1204ms:
+codex
+店内データと、来店から退店までを処理する営業ロジックを実装しました。表示とテストを接続し、混雑時の減速・迂回と閉店時の残留を計測します。
+exec
+/bin/bash -lc "cat >> reports/PHASE2_PROGRESS.md <<'EOF'
+
+## 営業ロジック
+- 済んだこと — マップと10品のメニュー、A* と混雑緩和、客グループ・ホール・厨房の状態遷移を実装した。
+- 次 — 営業画面を接続し、閉店と混雑の自動検証を行う。
+EOF
+cat > game/scripts/main.gd <<'EOF'
+extends Node2D
+
+const Layout = preload(\"res://data/layout.gd\")
+const Simulation = preload(\"res://scripts/simulation.gd\")
+const ORIGIN := Vector2(470, 180)
+const STATUS := [\"入口待ち\", \"案内中\", \"注文待ち\", \"料理待ち\", \"飲食中\", \"会計待ち\", \"退店中\"]
+const CUSTOMER_COLORS := [Color(\"#7489ab\"), Color(\"#c39157\"), Color(\"#bd7494\")]
+const FURNITURE_COLORS := {
+	\"counter\": Color(\"#a26344\"), \"table\": Color(\"#ae7452\"), \"chair\": Color(\"#805540\"),
+	\"grill\": Color(\"#a65146\"), \"drinks\": Color(\"#658077\"), \"register\": Color(\"#877998\"),
+}
+
+var simulation := Simulation.new()
+var speed := 1
+var paused := false
+var accumulator := 0.0
+var hud: Label
+var summary: Label
+var pause_button: Button
+
+func _ready() -> void:
+	RenderingServer.set_default_clear_color(Color(\"#221d23\"))
+	var interface := CanvasLayer.new()
+	add_child(interface)
+	hud = Label.new()
+	hud.position = Vector2(32, 22)
+	hud.add_theme_font_size_override(\"font_size\", 22)
+	interface.add_child(hud)
+	summary = Label.new()
+	summary.position = Vector2(32, 556)
+	summary.add_theme_font_size_override(\"font_size\", 18)
+	interface.add_child(summary)
+	var controls := HBoxContainer.new()
+	controls.position = Vector2(756, 570)
+	controls.add_theme_constant_override(\"separation\", 8)
+	interface.add_child(controls)
+	pause_button = Button.new()
+	pause_button.text = \"ポーズ\"
+	pause_button.pressed.connect(_toggle_pause)
+	controls.add_child(pause_button)
+	var group := ButtonGroup.new()
+	for factor in [1, 4, 16]:
+		var button := Button.new()
+		button.text = \"×%d\" % factor
+		button.custom_minimum_size.x = 62
+		button.toggle_mode = true
+		button.button_group = group
+		button.button_pressed = factor == speed
+		button.pressed.connect(_set_speed.bind(factor))
+		controls.add_child(button)
+	_refresh()
+
+func _toggle_pause() -> void:
+	paused = not paused
+	pause_button.text = \"再開\" if paused else \"ポーズ\"
+
+func _set_speed(factor: int) -> void:
+	speed = factor
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+		_toggle_pause()
+		get_viewport().set_input_as_handled()
+
+func _process(delta: float) -> void:
+	if paused or simulation.finished:
+		return
+	accumulator += minf(delta, 0.25) * speed * 1.4
+	while accumulator >= Simulation.STEP and not simulation.finished:
+		simulation.step()
+		accumulator -= Simulation.STEP
+	_refresh()
+
+func _refresh() -> void:
+	var clock := mini(int(simulation.minute), Simulation.CLOSE)
+	hud.text = \"%02d:%02d     資金 ¥%d     本日売上 ¥%d     店内 %d人     平均満足度 %.1f\" % [
+		clock / 60, clock % 60, simulation.funds(), simulation.revenue,
+		simulation.headcount(), simulation.average_satisfaction()]
+	if simulation.finished:
+		summary.text = \"営業終了   売上 ¥%d   来店 %d人（会計 %d人）   平均満足度 %.1f\\n食材原価 ¥%d\" % [
+			simulation.revenue, simulation.arrived, simulation.paid_guests,
+			simulation.average_satisfaction(), simulation.ingredient_cost]
+		pause_button.disabled = true
+	elif simulation.minute >= Simulation.CLEAR_TABLES:
+		summary.text = \"閉店準備中\"
+	queue_redraw()
+
+func _point(cell: Vector2) -> Vector2:
+	return ORIGIN + Layout.project(cell)
+
+func _diamond(center: Vector2, half_width: float, half_height: float, color: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([
+		center + Vector2(0, -half_height), center + Vector2(half_width, 0),
+		center + Vector2(0, half_height), center + Vector2(-half_width, 0)]), color)
+
+func _block(center: Vector2, width: float, depth: float, height: float, color: Color) -> void:
+	var top := center - Vector2(0, height)
+	var left := Vector2(-width, 0)
+	var front := Vector2(0, depth)
+	var right := Vector2(width, 0)
+	draw_colored_polygon(PackedVector2Array([top + left, top + front, center + front, center + left]), color.darkened(0.27))
+	draw_colored_polygon(PackedVector2Array([top + front, top + right, center + right, center + front]), color.darkened(0.40))
+	_diamond(top, width, depth, color)
+
+func _draw() -> void:
+	for y in Layout.SIZE.y:
+		for x in Layout.SIZE.x:
+			var shade := Color(\"#654939\") if x % 2 == 0 else Color(\"#705140\")
+			_diamond(_point(Vector2(x, y)), 32, 16, shade)
+			_diamond(_point(Vector2(x, y)), 30.5, 15.25, shade.lightened(0.06))
+	for x in Layout.SIZE.x:
+		_block(_point(Vector2(x, -1)), 32, 16, 35, Color(\"#634450\"))
+	for y in Layout.SIZE.y:
+		_block(_point(Vector2(-1, y)), 32, 16, 35, Color(\"#73505a\"))
+	for cell in Layout.ENTRY_QUEUE + Layout.PAY_QUEUE:
+		_diamond(_point(Vector2(cell)), 9, 4, Color(\"#95705a\"))
+	_diamond(_point(Vector2(Layout.ENTRY)), 30, 14, Color(\"#957044\"))
+	_diamond(_point(Vector2(Layout.PICKUP)), 27, 12, Color(\"#7b8e69\"))
+
+	var entries: Array[Dictionary] = []
+	for object in Layout.furniture():
+		entries.append({\"point\": _point(Vector2(object.cell)), \"kind\": object.kind})
+	for party in simulation.parties:
+		if party.state == Simulation.State.DONE:
+			continue
+		for i in party.members.size():
+			var cell: Vector2 = party.members[i].position
+			var seated: bool = party.state in [Simulation.State.ORDER, Simulation.State.FOOD, Simulation.State.EAT]
+			if seated:
+				cell = Vector2(simulation.seats[party.seat_group].seats[i].cell)
+			var point := _point(cell)
+			if not seated:
+				point.x += (i - (party.members.size() - 1) * 0.5) * 7
+			entries.append({\"point\": point, \"color\": CUSTOMER_COLORS[party.kind],
+				\"state\": party.state if i == 0 else -1, \"seated\": seated, \"role\": party.kind})
+	for worker in simulation.hall + simulation.kitchen:
+		entries.append({\"point\": _point(worker.body.position),
+			\"color\": Color(\"#be524e\") if worker.station.is_empty() else Color(\"#4a9b83\"),
+			\"state\": -1, \"seated\": false, \"role\": 3})
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.point.y < b.point.y)
+	for item in entries:
+		var point: Vector2 = item.point
+		if item.has(\"kind\"):
+			var low: bool = item.kind == \"chair\"
+			_block(point, 12 if low else 27, 6 if low else 13, 7 if low else 20, FURNITURE_COLORS[item.kind])
+		else:
+			_draw_person(point, item)
+	var font := ThemeDB.fallback_font
+	draw_string(font, _point(Vector2(Layout.ENTRY)) + Vector2(-13, 28), \"入口\", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(\"#f3d7a7\"))
+	draw_string(font, _point(Vector2(Layout.REGISTER)) + Vector2(8, -28), \"レジ\", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(\"#f3d7a7\"))
+	draw_string(font, _point(Vector2(Layout.PICKUP)) + Vector2(-15, 17), \"受取口\", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(\"#efdec0\"))
+
+func _draw_person(point: Vector2, person: Dictionary) -> void:
+	point = point.round()
+	_diamond(point, 11, 5, Color(0.10, 0.07, 0.08, 0.46))
+	var height := 9 if person.seated else 17
+	var width := 19 if person.role == Simulation.Kind.GROUP else 16
+	draw_rect(Rect2(point + Vector2(-width / 2.0, -height - 2), Vector2(width, height)), person.color)
+	draw_rect(Rect2(point + Vector2(-7, -height - 15), Vector2(14, 14)), Color(\"#eac19f\"))
+	draw_rect(Rect2(point + Vector2(-8, -height - 17), Vector2(16, 5)), Color(\"#352831\"))
+	if person.role == 3:
+		draw_rect(Rect2(point + Vector2(-2, -height - 1), Vector2(4, height - 1)), Color(\"#e4d8bf\"))
+	if person.state >= 0:
+		draw_string(ThemeDB.fallback_font, point + Vector2(-13, -height - 20), STATUS[person.state],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(\"#fff1ce\"))
+EOF
+cat > game/tests/run_day.gd <<'EOF'
+extends SceneTree
+
+const Simulation = preload(\"res://scripts/simulation.gd\")
+const Navigation = preload(\"res://scripts/navigation.gd\")
+const Layout = preload(\"res://data/layout.gd\")
+
+func _initialize() -> void:
+	var passed := _check_congestion()
+	for seed_value in [721, 20261122, 1, 2, 42, 99, 31337, 727]:
+		var day_passed := _run_day(seed_value)
+		passed = day_passed and passed
+	print(\"Phase 2: %s\" % (\"PASS\" if passed else \"FAIL\"))
+	quit(0 if passed else 1)
+
+func _check_congestion() -> bool:
+	var nav := Navigation.new()
+	var walker := Navigation.Walker.new(Vector2i(0, 4))
+	var goal := Vector2i(6, 4)
+	nav.go(walker, goal)
+	var traffic := {Vector2i(1, 4): 2, Vector2i(2, 4): 2, Vector2i(3, 4): 2}
+	for tick in 120:
+		nav.advance(walker, traffic, Simulation.STEP, 2.0)
+		if not walker.moving:
+			break
+	var passed := walker.position == Vector2(goal) and nav.reroutes > 0 and nav.slowed_minutes > 0
+	print(\"congestion: slowed=%.3f min reroutes=%d reached=%s %s\" % [
+		nav.slowed_minutes, nav.reroutes, walker.position == Vector2(goal), \"PASS\" if passed else \"FAIL\"])
+	return passed
+
+func _run_day(seed_value: int) -> bool:
+	var sim := Simulation.new(seed_value)
+	var max_stop := 0.0
+	var stop_lengths := {}
+	for tick in int((Simulation.CLOSE - Simulation.OPEN) / Simulation.STEP):
+		var moving := {}
+		for party in sim.parties:
+			for member in party.members:
+				if member.moving:
+					moving[member] = member.position
+		for worker in sim.hall + sim.kitchen:
+			if worker.body.moving:
+				moving[worker.body] = worker.body.position
+		sim.step()
+		var current_stops := {}
+		for walker in moving:
+			if walker.position == moving[walker]:
+				var stopped := float(stop_lengths.get(walker, 0.0)) + Simulation.STEP
+				current_stops[walker] = stopped
+				max_stop = maxf(max_stop, stopped)
+		stop_lengths = current_stops
+	var nav := sim.navigation
+	var stop := maxf(max_stop, nav.max_stalled)
+	var failure_rate := float(nav.failures) / maxi(1, nav.moves)
+	var passed := sim.revenue > 0 and sim.arrived == sim.departed and sim.finished \\
+		and stop < 30.0 and nav.moves > 0 and failure_rate < 0.01 \\
+		and sim.served_rounds > 0 and sim.paid_guests > 0 and sim.ingredient_cost > 0
+	print((\"seed=%d %s sales=%d cost=%d arrived=%d departed=%d remaining=%d paid=%d \" +
+		\"satisfaction=%.2f rounds=%d extra=%d parties=%s cancelled_at_close=%d \" +
+		\"max_travel_stop=%.3fmin moves=%d failures=%d (%.3f%%) reroutes=%d slowed=%.3fmin\") % [
+		seed_value, \"PASS\" if passed else \"FAIL\", sim.revenue, sim.ingredient_cost, sim.arrived,
+		sim.departed, sim.headcount(), sim.paid_guests, sim.average_satisfaction(), sim.served_rounds,
+		sim.extra_rounds, sim.party_counts, sim.closing_rounds_cancelled, stop, nav.moves, nav.failures,
+		failure_rate * 100.0, nav.reroutes, nav.slowed_minutes])
+	return passed
+EOF
+GODOT_SILENCE_ROOT_WARNING=1 \""'$HOME/.local/opt/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64" --headless --path game --script res://tests/run_day.gd' in /home/hatch/workspace/izakaya-sim
+ exited 1 in 20324ms:
+ERROR: Could not create directory: '/home/hatch/.local/share/godot/app_userdata/居酒屋ほろよい堂'.
+   at: make_dir_recursive (core/io/dir_access.cpp:179)
+ERROR: Error attempting to create data dir: /home/hatch/.local/share/godot/app_userdata/居酒屋ほろよい堂.
+   at: ensure_user_data_dir (core/os/os.cpp:442)
+ERROR: Could not create directory: 'user://logs'.
+   at: make_dir_recursive (core/io/dir_access.cpp:179)
+ERROR: Failed to open log file for writing: user://logs/godot.log
+   at: rotate_file (core/io/logger.cpp:169)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+congestion: slowed=3.500 min reroutes=0 reached=true FAIL
+seed=721 PASS sales=104420 cost=31326 arrived=66 departed=66 remaining=0 paid=66 satisfaction=48.52 rounds=32 extra=3 parties=[8, 12, 9] cancelled_at_close=0 max_travel_stop=0.000min moves=672 failures=0 (0.000%) reroutes=55 slowed=579.875min
+seed=20261122 PASS sales=86780 cost=26445 arrived=55 departed=55 remaining=0 paid=54 satisfaction=47.60 rounds=31 extra=3 parties=[14, 7, 8] cancelled_at_close=1 max_travel_stop=0.000min moves=587 failures=0 (0.000%) reroutes=29 slowed=438.750min
+seed=1 PASS sales=84250 cost=28260 arrived=59 departed=59 remaining=0 paid=49 satisfaction=45.88 rounds=31 extra=5 parties=[11, 8, 11] cancelled_at_close=0 max_travel_stop=0.000min moves=608 failures=0 (0.000%) reroutes=43 slowed=486.750min
+seed=2 PASS sales=88410 cost=26523 arrived=58 departed=58 remaining=0 paid=54 satisfaction=48.12 rounds=32 extra=4 parties=[13, 9, 7] cancelled_at_close=0 max_travel_stop=0.000min moves=604 failures=0 (0.000%) reroutes=25 slowed=476.500min
+seed=42 PASS sales=84810 cost=30360 arrived=63 departed=63 remaining=0 paid=52 satisfaction=43.68 rounds=31 extra=5 parties=[11, 12, 6] cancelled_at_close=0 max_travel_stop=0.125min moves=644 failures=0 (0.000%) reroutes=41 slowed=516.500min
+seed=99 PASS sales=93660 cost=29631 arrived=65 departed=65 remaining=0 paid=58 satisfaction=45.02 rounds=33 extra=6 parties=[12, 11, 7] cancelled_at_close=0 max_travel_stop=0.000min moves=653 failures=0 (0.000%) reroutes=56 slowed=515.500min
+seed=31337 PASS sales=71280 cost=28263 arrived=62 departed=62 remaining=0 paid=43 satisfaction=41.94 rounds=30 extra=6 parties=[13, 10, 6] cancelled_at_close=1 max_travel_stop=0.000min moves=610 failures=0 (0.000%) reroutes=56 slowed=512.500min
+seed=727 PASS sales=85320 cost=25596 arrived=55 departed=55 remaining=0 paid=51 satisfaction=48.02 rounds=35 extra=7 parties=[12, 5, 12] cancelled_at_close=0 max_travel_stop=0.125min moves=591 failures=0 (0.000%) reroutes=30 slowed=445.625min
+Phase 2: FAIL
+
